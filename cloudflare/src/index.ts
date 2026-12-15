@@ -63,8 +63,10 @@ export default {
       if (payload.params?.protocolVersion !== LEGACY_VERSION) {
         return jsonError(payload.id ?? null, -32602, "Unsupported legacy MCP protocol version", 400);
       }
+    } else if (request.headers.get("MCP-Protocol-Version") === LEGACY_VERSION) {
+      // Legacy Streamable HTTP clients carry the negotiated version in this header.
     } else if (payload.method.startsWith("notifications/")) {
-      // Legacy notifications do not carry a request ID or a response.
+      // Legacy notifications may be sent without a JSON-RPC response ID.
     } else {
       return jsonError(payload.id ?? null, -32602, "Missing or unsupported MCP protocol version metadata", 400);
     }
