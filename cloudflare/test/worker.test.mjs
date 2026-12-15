@@ -203,6 +203,48 @@ test("legacy notifications return HTTP 202 without an RPC response", async () =>
   assert.equal(response.status, 202);
 });
 
+test("modern MCP rejects missing per-request client capabilities", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + clientToken,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "server/discover",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 8,
+      method: "server/discover",
+      params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+    }),
+  }), env);
+  assert.equal(response.status, 400);
+});
+
+test("modern MCP rejects malformed optional client identity metadata", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + clientToken,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "server/discover",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 9,
+      method: "server/discover",
+      params: { _meta: {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": { name: "broken" },
+      } },
+    }),
+  }), env);
+  assert.equal(response.status, 400);
+});
+
 test("modern MCP requests validate required metadata headers", async () => {
   const payload = {
     jsonrpc: "2.0",

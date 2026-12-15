@@ -81,6 +81,16 @@ export default {
       if (protocolHeader !== MODERN_VERSION || methodHeader !== payload.method) {
         return jsonError(payload.id ?? null, -32020, "MCP request metadata headers do not match the JSON-RPC request", 400);
       }
+      const meta = payload.params?._meta;
+      const clientCapabilities = meta?.["io.modelcontextprotocol/clientCapabilities"];
+      if (!isRecord(clientCapabilities)) {
+        return jsonError(payload.id ?? null, -32602, "Modern MCP requests require clientCapabilities metadata", 400);
+      }
+      const clientInfo = meta?.["io.modelcontextprotocol/clientInfo"];
+      if (clientInfo !== undefined
+        && (!isRecord(clientInfo) || typeof clientInfo.name !== "string" || typeof clientInfo.version !== "string")) {
+        return jsonError(payload.id ?? null, -32602, "Modern clientInfo requires string name and version", 400);
+      }
       const requiresName = ["tools/call", "resources/read", "prompts/get"].includes(payload.method);
       if (requiresName) {
         const expectedName = payload.method === "resources/read"
@@ -373,6 +383,10 @@ function authorizedClient(request: Request, env: Env): boolean {
 
 function authorizedRelay(request: Request, env: Env): boolean {
   return bearerMatches(request, env.MCPNEXUS_RELAY_TOKEN);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function jsonError(id: unknown, code: number, message: string, status: number): Response {
