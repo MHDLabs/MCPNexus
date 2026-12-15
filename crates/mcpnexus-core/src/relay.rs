@@ -1,9 +1,4 @@
-use crate::{
-    AppConfig,
-    ToolRegistry,
-    engines::TerminalManager,
-    mcp,
-};
+use crate::{AppConfig, ToolRegistry, engines::TerminalManager, mcp};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
@@ -11,10 +6,7 @@ use tokio::sync::{Mutex, RwLock, mpsc};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{
-        Message,
-        client::IntoClientRequest,
-        http::header::AUTHORIZATION,
-        http::HeaderValue,
+        Message, client::IntoClientRequest, http::HeaderValue, http::header::AUTHORIZATION,
     },
 };
 use tracing::{info, warn};
@@ -25,11 +17,21 @@ pub async fn run_relay_loop(
     terminals: TerminalManager,
     state: Arc<RwLock<String>>,
 ) {
-    let Some(token) = config.cloudflare.auth_token.clone().filter(|value| !value.is_empty()) else {
+    let Some(token) = config
+        .cloudflare
+        .auth_token
+        .clone()
+        .filter(|value| !value.is_empty())
+    else {
         *state.write().await = "not_configured".into();
         return;
     };
-    let Some(endpoint) = config.cloudflare.endpoint.clone().filter(|value| !value.is_empty()) else {
+    let Some(endpoint) = config
+        .cloudflare
+        .endpoint
+        .clone()
+        .filter(|value| !value.is_empty())
+    else {
         *state.write().await = "not_configured".into();
         return;
     };
@@ -70,11 +72,15 @@ async fn connect_and_serve(
     registry: Arc<Mutex<ToolRegistry>>,
     terminals: TerminalManager,
 ) -> Result<(), String> {
-    let mut request = url.into_client_request().map_err(|error| error.to_string())?;
-    let authorization = HeaderValue::from_str(&format!("Bearer {token}"))
+    let mut request = url
+        .into_client_request()
         .map_err(|error| error.to_string())?;
+    let authorization =
+        HeaderValue::from_str(&format!("Bearer {token}")).map_err(|error| error.to_string())?;
     request.headers_mut().insert(AUTHORIZATION, authorization);
-    let (socket, _) = connect_async(request).await.map_err(|error| error.to_string())?;
+    let (socket, _) = connect_async(request)
+        .await
+        .map_err(|error| error.to_string())?;
     info!(event = "relay_connected", endpoint = %url);
 
     let (mut sink, mut stream) = socket.split();
@@ -87,7 +93,9 @@ async fn connect_and_serve(
         }
     });
     let hello = json!({"type":"hello","version":crate::VERSION});
-    sender.send(Message::Text(hello.to_string().into())).await
+    sender
+        .send(Message::Text(hello.to_string().into()))
+        .await
         .map_err(|error| error.to_string())?;
 
     while let Some(message) = stream.next().await {
@@ -120,7 +128,10 @@ async fn connect_and_serve(
                         "request_id":request_id,
                         "payload":response,
                     });
-                    if let Err(error) = sender.send(Message::Text(response_frame.to_string().into())).await {
+                    if let Err(error) = sender
+                        .send(Message::Text(response_frame.to_string().into()))
+                        .await
+                    {
                         warn!(event = "relay_response_send_failed", error = %error);
                     }
                 });
