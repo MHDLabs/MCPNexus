@@ -273,15 +273,15 @@ pub async fn scroll(args: &Value) -> Result<Value, String> {
         .unwrap_or(0);
     let horizontal = i32::try_from(horizontal)
         .map_err(|_| "horizontal scroll is outside the supported range".to_owned())?
-        .clamp(-1000, 1000)
-        .to_string();
+        .clamp(-1000, 1000);
     let vertical = i32::try_from(vertical)
         .map_err(|_| "vertical scroll is outside the supported range".to_owned())?
-        .clamp(-1000, 1000)
-        .to_string();
+        .clamp(-1000, 1000);
+    let horizontal_arg = horizontal.to_string();
+    let vertical_arg = vertical.to_string();
     helper(
         "ydotool",
-        &["mousemove", "--wheel", "--", &horizontal, &vertical],
+        &["mousemove", "--wheel", "--", &horizontal_arg, &vertical_arg],
     )
     .await?;
     Ok(json!({"horizontal":horizontal,"vertical":vertical,"scrolled":true}))
