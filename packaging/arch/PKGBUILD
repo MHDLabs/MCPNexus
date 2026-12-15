@@ -7,7 +7,7 @@ arch=('x86_64')
 url="https://github.com/MHDLabs/MCPNexus"
 license=('MIT')
 depends=('glibc' 'gcc-libs' 'curl' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg')
-makedepends=('rust' 'cargo' 'git')
+makedepends=('rust' 'cargo' 'git' 'pkgconf')
 optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input and scrolling' 'wtype: keyboard input' 'firefox: Firefox browser integration' 'at-spi2-core: desktop accessibility tree and semantic controls' 'systemd: user service management')
 source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#tag=v${pkgver}")
 sha256sums=('SKIP')
