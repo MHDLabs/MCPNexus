@@ -63,7 +63,7 @@ pub async fn capabilities() -> Result<Value, String> {
         "screenshot": binary_available("grim"),
         "keyboard_input": binary_available("wtype"),
         "pointer_input": binary_available("ydotool"),
-        "accessibility": binary_available("busctl"),
+        "accessibility": false,
         "limitations": [
             "Wayland capabilities are detected from the current session and installed helpers.",
             "A present helper does not guarantee its required permissions or portal access."
@@ -166,7 +166,7 @@ pub async fn hotkey(args: &Value) -> Result<Value, String> {
         .ok_or_else(|| "missing string argument: key".to_owned())?;
     let modifiers = args.get("modifiers").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut command_args: Vec<String> = Vec::new();
-    for modifier in modifiers {
+    for modifier in &modifiers {
         let value = modifier.as_str().ok_or_else(|| "modifiers must be strings".to_owned())?;
         if !["ctrl", "alt", "shift", "logo"].contains(&value) {
             return Err(format!("unsupported hotkey modifier: {value}"));
