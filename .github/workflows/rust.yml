@@ -82,7 +82,7 @@ jobs:
         run: cargo build --release --workspace --locked
       - name: Build and validate the Arch package
         run: |
-          sed -i "s/#tag=v\${pkgver}/#commit=\${GITHUB_SHA}/" packaging/arch/PKGBUILD
+          sed -i "s/#tag=v\${pkgver}/#commit=${GITHUB_SHA}/" packaging/arch/PKGBUILD
           useradd --create-home builder
           mkdir -p dist
           chown -R builder:builder "$GITHUB_WORKSPACE"
