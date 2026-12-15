@@ -41,16 +41,31 @@ pub async fn handle(
         ));
     }
     let modern = modern_version == Some(MODERN_PROTOCOL_VERSION);
+    if modern
+        && !params
+            .pointer("/_meta/io.modelcontextprotocol~1clientCapabilities")
+            .is_some_and(Value::is_object)
+    {
+        return Some(rpc_error(
+            id,
+            -32602,
+            "modern MCP requests require object clientCapabilities metadata",
+        ));
+    }
     let result = match method {
-        "ping" => Ok(json!({})),
+        "ping" => Ok(finalize_modern_result(json!({}), modern)),
         "server/discover" if modern => discover(),
         "server/discover" => Err((
             -32602,
             "server/discover requires modern protocol metadata".into(),
         )),
+        "initialize" if modern => Err((
+            -32601,
+            "initialize is not part of the stateless 2026-07-28 protocol".into(),
+        )),
         "initialize" => initialize(&params),
         "tools/list" => Ok(tools_list(registry, modern)),
-        "tools/call" => call_tool(&params, registry, terminals, firefox).await,
+        "tools/call" => call_tool(&params, registry, terminals, firefox, modern).await,
         _ => return Some(rpc_error(id, -32601, format!("method not found: {method}"))),
     };
 
@@ -60,11 +75,31 @@ pub async fn handle(
     })
 }
 
+fn server_info_meta() -> Value {
+    json!({
+        "io.modelcontextprotocol/serverInfo":{
+            "name":"MCPNexus",
+            "version":crate::VERSION
+        }
+    })
+}
+
+fn finalize_modern_result(mut result: Value, modern: bool) -> Value {
+    if modern {
+        result["resultType"] = json!("complete");
+        result["_meta"] = server_info_meta();
+    }
+    result
+}
+
 fn discover() -> Result<Value, (i64, String)> {
     Ok(json!({
-        "protocolVersions":[MODERN_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
+        "resultType":"complete",
+        "supportedVersions":[MODERN_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
         "capabilities":{"tools":{"listChanged":false}},
-        "serverInfo":{"name":"MCPNexus","version":crate::VERSION},
+        "ttlMs":5_000,
+        "cacheScope":"private",
+        "_meta":server_info_meta(),
     }))
 }
 
@@ -102,7 +137,10 @@ fn tools_list(registry: &ToolRegistry, modern: bool) -> Value {
         })
         .collect();
     if modern {
-        json!({"tools":tools,"ttlMs":5_000,"cacheScope":"private"})
+        finalize_modern_result(
+            json!({"tools":tools,"ttlMs":5_000,"cacheScope":"private"}),
+            true,
+        )
     } else {
         json!({"tools":tools})
     }
@@ -113,6 +151,7 @@ async fn call_tool(
     registry: &ToolRegistry,
     terminals: &TerminalManager,
     firefox: &crate::firefox::FirefoxManager,
+    modern: bool,
 ) -> Result<Value, (i64, String)> {
     let name = params
         .get("name")
@@ -126,7 +165,7 @@ async fn call_tool(
         .get(name)
         .ok_or_else(|| (-32602, format!("unknown tool: {name}")))?;
     if definition.state != ToolState::Available {
-        return Ok(tool_error(format!("tool is not available: {name}")));
+        return Err((-32002, format!("tool is not available: {name}")));
     }
     validate_tool_arguments(&definition.input_schema, &arguments)
         .map_err(|error| (-32602, error))?;
@@ -138,21 +177,27 @@ async fn call_tool(
                     .get("mime_type")
                     .and_then(Value::as_str)
                     .unwrap_or("image/png");
-                Ok(json!({
-                    "content":[{"type":"image","data":data,"mimeType":mime}],
-                    "structuredContent":{"mime_type":mime,"size_bytes":result["size_bytes"]},
-                    "isError":false
-                }))
+                Ok(finalize_modern_result(
+                    json!({
+                        "content":[{"type":"image","data":data,"mimeType":mime}],
+                        "structuredContent":{"mime_type":mime,"size_bytes":result["size_bytes"]},
+                        "isError":false
+                    }),
+                    modern,
+                ))
             } else {
                 let text = serde_json::to_string(&result).unwrap_or_else(|_| "{}".into());
-                Ok(json!({
-                    "content":[{"type":"text","text":text}],
-                    "structuredContent":result,
-                    "isError":false
-                }))
+                Ok(finalize_modern_result(
+                    json!({
+                        "content":[{"type":"text","text":text}],
+                        "structuredContent":result,
+                        "isError":false
+                    }),
+                    modern,
+                ))
             }
         }
-        Err(error) => Ok(tool_error(error)),
+        Err(error) => Ok(finalize_modern_result(tool_error(error), modern)),
     }
 }
 
@@ -335,12 +380,61 @@ mod tests {
         let firefox = crate::firefox::FirefoxManager::default();
         let response = handle(json!({
             "jsonrpc":"2.0","id":1,"method":"server/discover",
-            "params":{"_meta":{"io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION}}
+            "params":{"_meta":{
+                "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION,
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }}
         }), &registry, &terminals, &firefox).await.unwrap();
         assert_eq!(
-            response["result"]["protocolVersions"][0],
+            response["result"]["supportedVersions"][0],
             MODERN_PROTOCOL_VERSION
         );
+        assert_eq!(response["result"]["resultType"], "complete");
+        assert_eq!(response["result"]["cacheScope"], "private");
+        assert!(response["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"].is_string());
+    }
+
+    #[tokio::test]
+    async fn modern_tool_results_include_required_protocol_metadata() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
+        let meta = {
+            "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION,
+            "io.modelcontextprotocol/clientCapabilities":{}
+        };
+        let list = handle(json!({
+            "jsonrpc":"2.0","id":2,"method":"tools/list",
+            "params":{"_meta":meta}
+        }), &registry, &terminals, &firefox).await.unwrap();
+        assert_eq!(list["result"]["resultType"], "complete");
+        assert_eq!(list["result"]["cacheScope"], "private");
+        assert!(list["result"]["tools"].is_array());
+
+        let call = handle(json!({
+            "jsonrpc":"2.0","id":3,"method":"tools/call",
+            "params":{
+                "name":"system_info",
+                "arguments":{},
+                "_meta":meta
+            }
+        }), &registry, &terminals, &firefox).await.unwrap();
+        assert_eq!(call["result"]["resultType"], "complete");
+        assert_eq!(call["result"]["isError"], false);
+    }
+
+    #[tokio::test]
+    async fn modern_requests_require_client_capabilities_metadata() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
+        let response = handle(json!({
+            "jsonrpc":"2.0","id":4,"method":"tools/list",
+            "params":{"_meta":{
+                "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION
+            }}
+        }), &registry, &terminals, &firefox).await.unwrap();
+        assert_eq!(response["error"]["code"], -32602);
     }
 
     #[tokio::test]
