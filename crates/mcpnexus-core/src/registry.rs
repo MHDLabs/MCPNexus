@@ -332,10 +332,7 @@ impl ToolRegistry {
             "firefox_element_click",
             "firefox_form_fill",
         ] {
-            registry.mark_unavailable(
-                name,
-                "Firefox Native Messaging extension is not connected",
-            );
+            registry.mark_unavailable(name, "Firefox Native Messaging extension is not connected");
         }
         for name in disabled {
             if let Some(tool) = registry.tools.get_mut(name) {
