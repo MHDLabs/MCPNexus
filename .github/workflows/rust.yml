@@ -62,6 +62,9 @@ jobs:
       - name: Run Worker tests
         working-directory: cloudflare
         run: npm test
+      - name: Check dashboard frontend syntax
+        working-directory: cloudflare
+        run: node --check ../crates/mcpnexus-dashboard/ui/app.js
 
   arch-linux:
     name: Arch Linux build and test
