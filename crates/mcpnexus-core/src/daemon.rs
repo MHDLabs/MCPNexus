@@ -157,6 +157,20 @@ async fn handle_firefox_host(
 
     let (sender, mut receiver) = mpsc::channel::<String>(64);
     let connection_id = manager.attach(sender.clone()).await;
+    {
+        let mut registry = registry.lock().await;
+        for name in [
+            "firefox_tabs_list",
+            "firefox_tab_activate",
+            "firefox_tab_navigate",
+            "firefox_tab_close",
+            "firefox_page_read",
+            "firefox_element_click",
+            "firefox_form_fill",
+        ] {
+            registry.mark_unavailable(name, "Firefox Native Messaging extension is not ready");
+        }
+    }
     write
         .write_all(b"{\"type\":\"daemon_connected\",\"version\":\"0.1.0\"}\n")
         .await?;
@@ -232,22 +246,23 @@ async fn handle_firefox_host(
         line.clear();
     }
 
-    manager
+    let disconnected = manager
         .disconnect(&connection_id, disconnect_reason.clone())
         .await;
-    let mut registry = registry.lock().await;
-    for name in [
-        "firefox_tabs_list",
-        "firefox_tab_activate",
-        "firefox_tab_navigate",
-        "firefox_tab_close",
-        "firefox_page_read",
-        "firefox_element_click",
-        "firefox_form_fill",
-    ] {
-        registry.mark_unavailable(name, "Firefox Native Messaging extension is not connected");
+    if disconnected {
+        let mut registry = registry.lock().await;
+        for name in [
+            "firefox_tabs_list",
+            "firefox_tab_activate",
+            "firefox_tab_navigate",
+            "firefox_tab_close",
+            "firefox_page_read",
+            "firefox_element_click",
+            "firefox_form_fill",
+        ] {
+            registry.mark_unavailable(name, "Firefox Native Messaging extension is not connected");
+        }
     }
-    drop(registry);
     drop(sender);
     let _ = writer.await;
     Ok(())
