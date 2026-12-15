@@ -14,3 +14,4 @@ clap.workspace = true
 mcpnexus-core = { path = "../mcpnexus-core" }
 serde_json.workspace = true
 tokio.workspace = true
+uuid.workspace = true
