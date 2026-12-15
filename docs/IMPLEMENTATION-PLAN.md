@@ -6,10 +6,10 @@
 - Initial platform: Arch Linux + SwayFX + Wayland + Firefox.
 - Dashboard: Included in the MVP.
 - CLI/headless: First-class requirement.
-- Implementation status at approval: Not started.
+- Implementation status: In progress; Core, CLI, relay, MCP, Tauri dashboard and Firefox bridge have source implementations.
 - License: MIT.
 
-This plan records the approved scope and execution contract. It does not claim that any software component has already been implemented.
+This plan records the approved scope and execution contract. Implementation status is tracked below and in the CI workflow; source presence is not treated as proof of runtime compatibility.
 
 ## Product definition
 
@@ -47,27 +47,27 @@ Expose the shared Tool Registry through a standards-compatible MCP endpoint. Pin
 
 ### CLI and headless operation
 
-The provisional executable name is mhd-mcp. Implement lifecycle, status, logs, configuration, Cloudflare, tools, MCP and dashboard-launch commands. Ratatui remains optional. No GUI dependency may leak into the headless daemon.
+The current executable name is mhd-mcp. Implement lifecycle, status, logs, configuration, Cloudflare, tools, MCP and dashboard-launch commands. Ratatui remains optional. No GUI dependency may leak into the headless daemon.
 
 ### Tauri dashboard
 
-Local desktop application with Overview, Cloudflare, Desktop, Firefox, Terminal, MCP Tools, Connections, Logs/Activity and Settings. Tray menu: Open Dashboard, Pause/Resume, Restart, View Logs and Quit. Hiding or closing the window must not unexpectedly stop the daemon.
+Local desktop application with Overview, Cloudflare, Desktop, Firefox, Terminal, MCP Tools, Connections, Logs/Activity and Settings. Tray menu currently provides Open Dashboard, Start Runtime, Stop Runtime, Restart Runtime, View Logs and Quit Dashboard. Hiding or closing the window must not unexpectedly stop the daemon.
 
 ## Current implementation progress
 
-Milestones 1–7 are in progress on `main`. The Rust workspace, shared Core, daemon/IPC, structured logging, Tool Registry and Clap CLI are committed. Initial Linux engines cover system information/resources, systemd services, filesystem operations, process inspection/termination, one-shot commands and managed interactive terminal sessions. Initial Sway IPC covers window listing/inspection/focus/resize; grim screenshot capture and optional ydotool/wtype input helpers are wired. The Cloudflare Worker, Durable Object relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented. GitHub Actions checks Ubuntu and Arch Linux builds/tests and Worker TypeScript. Runtime verification on an actual Arch/SwayFX desktop and deployed end-to-end MCP client interoperability remain pending. Scroll, AT-SPI, Firefox and the Tauri dashboard remain outstanding.
+Core/daemon/IPC, CLI, initial Linux engines, Sway IPC, screenshot and input helpers, Cloudflare Worker/DO relay, outbound Rust WebSocket bridge, MCP JSON-RPC dispatcher, Tauri 2 dashboard and Firefox Native Messaging integration are implemented in source on `main`. The Tool Registry detects platform capabilities and browser connection readiness; unavailable tools are excluded from MCP discovery. Firefox tools cover tab listing/activation/navigation/closing, page text, element clicking and form filling. Desktop scrolling is capability-gated on the installed ydotool wheel interface. GitHub Actions checks Rust formatting, tests and Clippy on Ubuntu (excluding native GUI dependencies), runs full workspace tests/Clippy and release builds in an Arch Linux container, tests/types the Worker and syntax-checks dashboard/Firefox JavaScript. Arch release artifacts have been produced by CI. Real runtime verification on an actual Arch/SwayFX session and Firefox profile, plus deployed end-to-end Cloudflare/MCP client interoperability, remain pending. AT-SPI2, per-client/per-tool authorization, approvals and security hardening remain outstanding.
 
 ## Execution sequence
 
 1. Rust workspace, shared Core, daemon, configuration, IPC, logging and Tool Registry.
 2. CLI and headless lifecycle management.
 3. Filesystem, terminal, process and system engines.
-4. SwayFX desktop and accessibility engines.
-5. Firefox extension and Native Messaging.
-6. Cloudflare provisioning and outbound relay bridge.
-7. MCP Streamable HTTP endpoint and full remote tool invocation.
-8. Tauri dashboard and system tray.
-9. Integration, performance checks, Arch packaging and MVP release.
+4. SwayFX desktop and capability-aware Wayland input (source implemented; target-session validation pending).
+5. Firefox extension and Native Messaging (source implemented; real Firefox validation pending).
+6. Cloudflare provisioning and outbound relay bridge (source implemented; deployed account validation pending).
+7. MCP Streamable HTTP endpoint and remote tool invocation (dispatcher implemented; external client validation pending).
+8. Tauri dashboard and system tray (source implemented; target-session validation pending).
+9. AT-SPI2 accessibility, production authorization controls, integration, performance checks, Arch packaging and MVP release.
 
 The sequence may be adjusted when implementation evidence requires it, but the complete approved scope must remain represented.
 
