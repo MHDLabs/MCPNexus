@@ -4,7 +4,7 @@ use std::{fs, io, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::{UnixListener, UnixStream},
-    sync::{Mutex, watch},
+    sync::{Mutex, RwLock, watch},
 };
 use tracing::{error, info, warn};
 
@@ -19,7 +19,8 @@ pub enum DaemonError {
 struct Runtime {
     config: Mutex<AppConfig>,
     paths: AppPaths,
-    registry: Mutex<ToolRegistry>,
+    registry: Arc<Mutex<ToolRegistry>>,
+    relay_state: Arc<RwLock<String>>,
     terminals: crate::engines::TerminalManager,
     shutdown: watch::Sender<bool>,
 }
@@ -28,6 +29,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     let paths = AppPaths::discover()?;
     paths.ensure()?;
     let config = AppConfig::load(&paths)?;
+    let relay_config = config.clone();
     let _log_guard = crate::logging::init(&paths, &config.log_level)?;
 
     if paths.socket_file.exists() {
@@ -45,12 +47,25 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     let listener = UnixListener::bind(&paths.socket_file)?;
     let (shutdown, _) = watch::channel(false);
     let runtime = Arc::new(Runtime {
-        registry: Mutex::new(ToolRegistry::new(&config.disabled_tools)),
+        registry: Arc::new(Mutex::new(ToolRegistry::new(&config.disabled_tools))),
         terminals: crate::engines::TerminalManager::default(),
+        relay_state: Arc::new(RwLock::new("not_configured".into())),
         config: Mutex::new(config),
         paths: paths.clone(),
         shutdown: shutdown.clone(),
     });
+    if relay_config.cloudflare.endpoint.is_some() && relay_config.cloudflare.auth_token.is_some() {
+        let relay_runtime = runtime.clone();
+        tokio::spawn(async move {
+            crate::relay::run_relay_loop(
+                relay_config,
+                relay_runtime.registry.clone(),
+                relay_runtime.terminals.clone(),
+                relay_runtime.relay_state.clone(),
+            )
+            .await;
+        });
+    }
     info!(event = "daemon_started", socket = %paths.socket_file.display(), version = crate::VERSION);
 
     let mut stop = shutdown.subscribe();
@@ -113,16 +128,16 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
     let id = request.id;
     match request.action {
         IpcAction::Status => {
-            let config = runtime.config.lock().await;
+            let relay = runtime.relay_state.read().await.clone();
             IpcResponse::success(
                 id,
                 json!({
                     "service": "running",
                     "version": crate::VERSION,
                     "socket": runtime.paths.socket_file,
-                    "relay": if config.cloudflare.endpoint.is_some() { "configured" } else { "not_configured" },
-                    "mcp": "not_started",
-                    "engines": "system_files_process_terminal"
+                    "relay": relay,
+                    "mcp": "dispatcher_ready",
+                    "engines": "system_files_process_terminal_sway_partial"
                 }),
             )
         }
