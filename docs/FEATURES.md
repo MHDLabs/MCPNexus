@@ -10,7 +10,7 @@ This document describes the approved product capabilities and their current stat
 - **Platform-dependent:** availability depends on compositor, browser, desktop session, permissions or operating-system support.
 - **Deferred:** intentionally postponed beyond the MVP.
 
-The current source implementation and verified CI coverage are summarized in the project README, MCP tool catalogue and implementation plan. AT-SPI2 semantic accessibility remains the outstanding desktop-engine implementation gap; the actual SwayFX/Firefox runtime and deployed relay still require integration validation.
+The current source implementation and verified CI coverage are summarized in the project README, MCP tool catalogue and implementation plan. The AT-SPI2 engine implements bounded tree inspection, element details, named actions, focus requests, text reading and editable-text updates. Actual behavior still depends on the active accessibility bus and the interfaces exposed by each application; target-session validation remains pending.
 
 ## 2. Desktop and screen
 
@@ -68,7 +68,7 @@ Accessibility complements pointer and keyboard control; it does not replace them
 | fill_form | Fill supported form fields |
 | browser_state | Report extension/native-host connection and browser state |
 
-Implemented in `firefox-extension/` and `mhd-mcp native-host`, with a private Unix-socket bridge and correlated requests. Tools cover tab listing/activation/navigation/closing, page reading, element clicking and form filling. A real Firefox profile test remains pending. AT-SPI semantic interaction remains planned.
+Implemented in `firefox-extension/` and `mhd-mcp native-host`, with a private Unix-socket bridge and correlated requests. Tools cover tab listing/activation/navigation/closing, page reading, element clicking and form filling. A real Firefox profile test remains pending. AT-SPI2 semantic interaction is implemented in source; validation against the actual target desktop and application toolkits remains pending.
 
 ## 7. Filesystem
 
@@ -136,7 +136,7 @@ The Tool Registry is the source of truth for MCP discovery, invocation and dashb
 
 ## 13. Implementation snapshot
 
-The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling and AT-SPI are not implemented. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented and covered by compile/type checks; no deployed end-to-end interoperability test has yet been completed. Arch Linux CI now runs workspace tests, Clippy and a release build, but actual SwayFX runtime/helper permissions remain unverified. Firefox and Tauri remain pending.
+The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented and covered by compile/type checks; deployed end-to-end interoperability remains pending. Arch Linux CI now runs workspace tests, Clippy and a release build, but actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
 
 ## 14. Approved MVP delivery order
 

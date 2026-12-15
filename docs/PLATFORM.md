@@ -55,9 +55,9 @@ The first milestone should prove a reliable single screenshot before attempting 
 
 ### Accessibility
 
-AT-SPI2 may provide an accessibility tree and semantic interaction for applications that expose useful accessible interfaces.
+The implemented AT-SPI2 engine connects to the active session accessibility bus and supports bounded tree traversal, element inspection, named Action invocation, Component focus requests, Text reads and EditableText updates. The daemon detects bus availability and omits semantic tools from MCP discovery when the bus is unavailable. Tree traversal is bounded by a 30-second deadline, maximum depth 8 and maximum 500 nodes.
 
-It is not a replacement for pointer/keyboard control. Not every application exposes complete or actionable accessibility information. The Accessibility Engine must report missing or incomplete nodes honestly.
+AT-SPI2 is not a replacement for pointer/keyboard control. Not every application exposes complete or actionable accessibility information, and protected controls may restrict data. Element IDs are session/object references and may become stale when an application rebuilds its UI. Live validation is still required on the target SwayFX session and applications.
 
 ## 3. Firefox integration
 
