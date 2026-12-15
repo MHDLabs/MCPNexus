@@ -39,3 +39,12 @@ Never commit Cloudflare API tokens, Worker secrets, local config files or privat
 ## Release gate
 
 A production release must not be declared until the security limitations above have been reviewed, the deployed relay has passed end-to-end MCP interoperability tests, and the target Arch/SwayFX environment has been validated. Passing CI alone is not a production security assessment.
+
+
+## Remote-control modes
+
+MCPNexus defaults to **restricted** mode, including when loading an older configuration that has no `[security]` section. Read-only inspection remains available, while mutating actions are blocked: filesystem writes/deletes, process termination, service management, command execution and interactive terminal input, desktop input/window mutations, Firefox navigation/tab mutations/form filling, and AT-SPI actions/focus/text changes.
+
+A local user can explicitly enable **trusted** mode with `mhd-mcp security trust` (requires typing `TRUST`) or from the dashboard Settings page. `mhd-mcp security restrict` immediately returns the daemon to restricted mode. The policy is stored in the private user configuration and can be changed through local IPC; remote MCP clients cannot change the policy.
+
+Trusted mode is a broad trust decision, not a per-tool approval system. Every authenticated remote client holding the relay credential can invoke enabled mutating tools as the logged-in user. Use a unique credential, connect only clients you trust, and rotate the Worker secret if exposure is suspected. Per-client identity, per-tool consent, approval prompts and audit-grade authorization remain future hardening work.
