@@ -530,6 +530,22 @@ mod tests {
     }
 
     #[test]
+    fn one_shot_command_execution_stays_restricted() {
+        let mut registry = ToolRegistry::new(&[]);
+        registry.security_mode = SecurityMode::Restricted;
+        registry.mark_unavailable(
+            "terminal_execute_command",
+            "remote control is restricted",
+        );
+        registry.mark_available("terminal_execute_command");
+        assert_eq!(
+            registry.get("terminal_execute_command").unwrap().state,
+            ToolState::Unavailable
+        );
+        assert!(registry.set_enabled("terminal_execute_command", true).is_err());
+    }
+
+    #[test]
     fn unavailable_tools_cannot_be_reenabled() {
         let mut registry = ToolRegistry::new(&[]);
         registry.mark_unavailable("desktop_click", "ydotool socket is missing");

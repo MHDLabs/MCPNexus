@@ -29,8 +29,9 @@ The current MVP does not yet provide:
 - A completed external MCP-client interoperability test against a deployed Worker.
 - A full security audit or penetration test.
 - Per-tool consent and authorization for Firefox tab/page access.
+- Per-tool consent and authorization for AT-SPI tree inspection, text reads, focus changes and semantic actions.
 
-Filesystem tools accept local paths, and terminal tools execute programs as the logged-in user. Firefox tools can inspect open tabs and page text, navigate, click elements and fill forms through the real user profile. The Native Messaging manifest restricts the host to the fixed extension ID and the daemon bridge uses a private user-local Unix socket, but a client holding the relay credential can still request these browser actions. These are powerful capabilities by design, not isolated or sandboxed operations. Use only in a private environment with clients and credentials you trust until policy controls and the remaining hardening work are completed.
+Filesystem tools accept local paths, and terminal tools execute programs as the logged-in user. Firefox tools can inspect open tabs and page text, navigate, click elements and fill forms through the real user profile. AT-SPI tools can inspect accessible application controls, read exposed text, request focus, invoke exposed actions and replace editable text. This may reveal or change sensitive content in desktop applications. The Native Messaging manifest restricts the host to the fixed extension ID and the daemon bridge uses a private user-local Unix socket, but a client holding the relay credential can still request these browser actions. These are powerful capabilities by design, not isolated or sandboxed operations. Use only in a private environment with clients and credentials you trust until policy controls and the remaining hardening work are completed.
 
 ## Credential handling
 
