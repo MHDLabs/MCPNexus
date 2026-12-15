@@ -25,7 +25,7 @@ Exit criteria: product scope, architecture, decisions and implementation sequenc
 
 **Status: In progress — initial source committed; build/test verification pending.**
 
-Implemented in source: workspace and crate boundaries, shared configuration, JSON structured logging, daemon/socket lifecycle foundation, JSON-lines local IPC, initial Tool Registry and capability states. The target development device is currently offline, so no compilation or runtime test is claimed.
+Implemented in source: workspace and crate boundaries, shared configuration, JSON structured logging, daemon/socket lifecycle foundation, JSON-lines local IPC, initial Tool Registry and capability states. The connected Arch development device is currently offline. GitHub Actions has passed formatting, workspace tests and Clippy on Ubuntu; target-specific Arch/SwayFX runtime verification remains pending.
 
 - Establish a lightweight Rust workspace and crate/module boundaries.
 - Define shared configuration, state, errors and structured logging.
