@@ -251,7 +251,7 @@ impl ToolRegistry {
                 "accessibility_tree",
                 "Read a bounded snapshot of the AT-SPI2 accessibility tree.",
                 "accessibility",
-                json!({"type":"object","properties":{"max_depth":{"type":"integer","minimum":1,"maximum":20},"max_nodes":{"type":"integer","minimum":1,"maximum":1000}},"additionalProperties":false}),
+                json!({"type":"object","properties":{"max_depth":{"type":"integer","minimum":1,"maximum":8},"max_nodes":{"type":"integer","minimum":1,"maximum":500}},"additionalProperties":false}),
             ),
             (
                 "accessibility_element_info",
