@@ -1,0 +1,159 @@
+use crate::{
+    AppConfig,
+    ToolRegistry,
+    engines::TerminalManager,
+    mcp,
+};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use std::{sync::Arc, time::Duration};
+use tokio::sync::{Mutex, RwLock, mpsc};
+use tokio_tungstenite::{
+    connect_async,
+    tungstenite::{
+        Message,
+        client::IntoClientRequest,
+        http::header::AUTHORIZATION,
+        http::HeaderValue,
+    },
+};
+use tracing::{info, warn};
+
+pub async fn run_relay_loop(
+    config: AppConfig,
+    registry: Arc<Mutex<ToolRegistry>>,
+    terminals: TerminalManager,
+    state: Arc<RwLock<String>>,
+) {
+    let Some(token) = config.cloudflare.auth_token.clone().filter(|value| !value.is_empty()) else {
+        *state.write().await = "not_configured".into();
+        return;
+    };
+    let Some(endpoint) = config.cloudflare.endpoint.clone().filter(|value| !value.is_empty()) else {
+        *state.write().await = "not_configured".into();
+        return;
+    };
+    let url = websocket_url(&endpoint);
+    let mut backoff = 1u64;
+
+    loop {
+        *state.write().await = "connecting".into();
+        match connect_and_serve(&url, &token, registry.clone(), terminals.clone()).await {
+            Ok(()) => warn!(event = "relay_disconnected"),
+            Err(error) => warn!(event = "relay_connection_error", error = %error),
+        }
+        *state.write().await = "offline".into();
+        tokio::time::sleep(Duration::from_secs(backoff)).await;
+        backoff = (backoff * 2).min(30);
+    }
+}
+
+fn websocket_url(endpoint: &str) -> String {
+    let base = endpoint.trim_end_matches('/');
+    let converted = if let Some(rest) = base.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = base.strip_prefix("http://") {
+        format!("ws://{rest}")
+    } else {
+        base.to_owned()
+    };
+    if converted.ends_with("/connect") {
+        converted
+    } else {
+        format!("{converted}/connect")
+    }
+}
+
+async fn connect_and_serve(
+    url: &str,
+    token: &str,
+    registry: Arc<Mutex<ToolRegistry>>,
+    terminals: TerminalManager,
+) -> Result<(), String> {
+    let mut request = url.into_client_request().map_err(|error| error.to_string())?;
+    let authorization = HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|error| error.to_string())?;
+    request.headers_mut().insert(AUTHORIZATION, authorization);
+    let (socket, _) = connect_async(request).await.map_err(|error| error.to_string())?;
+    info!(event = "relay_connected", endpoint = %url);
+
+    let (mut sink, mut stream) = socket.split();
+    let (sender, mut receiver) = mpsc::channel::<Message>(128);
+    let writer = tokio::spawn(async move {
+        while let Some(message) = receiver.recv().await {
+            if sink.send(message).await.is_err() {
+                break;
+            }
+        }
+    });
+    let hello = json!({"type":"hello","version":crate::VERSION});
+    sender.send(Message::Text(hello.to_string().into())).await
+        .map_err(|error| error.to_string())?;
+
+    while let Some(message) = stream.next().await {
+        match message {
+            Ok(Message::Text(text)) => {
+                let frame: Value = match serde_json::from_str(text.as_str()) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        warn!(event = "relay_invalid_frame", error = %error);
+                        continue;
+                    }
+                };
+                if frame["type"] != "request" {
+                    continue;
+                }
+                let Some(request_id) = frame["request_id"].as_str().map(str::to_owned) else {
+                    continue;
+                };
+                let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
+                let registry = registry.clone();
+                let terminals = terminals.clone();
+                let sender = sender.clone();
+                tokio::spawn(async move {
+                    let snapshot = registry.lock().await.clone();
+                    let response = mcp::handle(payload, &snapshot, &terminals)
+                        .await
+                        .unwrap_or(Value::Null);
+                    let response_frame = json!({
+                        "type":"response",
+                        "request_id":request_id,
+                        "payload":response,
+                    });
+                    if let Err(error) = sender.send(Message::Text(response_frame.to_string().into())).await {
+                        warn!(event = "relay_response_send_failed", error = %error);
+                    }
+                });
+            }
+            Ok(Message::Ping(payload)) => {
+                if sender.send(Message::Pong(payload)).await.is_err() {
+                    break;
+                }
+            }
+            Ok(Message::Close(_)) => break,
+            Ok(_) => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+
+    drop(sender);
+    let _ = writer.await;
+    Err("relay WebSocket stream ended".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_worker_http_url_to_websocket_connect_url() {
+        assert_eq!(
+            websocket_url("https://example.workers.dev"),
+            "wss://example.workers.dev/connect"
+        );
+        assert_eq!(
+            websocket_url("https://example.workers.dev/connect"),
+            "wss://example.workers.dev/connect"
+        );
+    }
+}
