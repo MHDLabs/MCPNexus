@@ -21,6 +21,7 @@ pub enum IpcAction {
     ToolsList,
     ToolsInfo { name: String },
     ToolsSetEnabled { name: String, enabled: bool },
+    ToolCall { name: String, arguments: Value },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
