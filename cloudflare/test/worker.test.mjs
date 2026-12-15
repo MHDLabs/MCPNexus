@@ -195,7 +195,7 @@ test("modern MCP requests validate required metadata headers", async () => {
     jsonrpc: "2.0",
     id: "discover-1",
     method: "server/discover",
-    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } },
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
@@ -219,7 +219,7 @@ test("modern MCP rejects mismatched method and name metadata", async () => {
     params: {
       name: "files_read",
       arguments: { path: "/tmp/example.txt" },
-      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
     },
   };
   const headers = {
@@ -242,7 +242,7 @@ test("modern MCP rejects a mismatched Mcp-Method header", async () => {
     jsonrpc: "2.0",
     id: "method-mismatch",
     method: "server/discover",
-    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } },
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
@@ -265,7 +265,7 @@ test("modern MCP rejects a missing Mcp-Name for tools/call", async () => {
     params: {
       name: "files_read",
       arguments: {},
-      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
     },
   };
   const response = await worker.fetch(request("/mcp", {
@@ -291,7 +291,7 @@ test("modern MCP decodes Base64 sentinel values in Mcp-Name", async () => {
     params: {
       name,
       arguments: {},
-      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
     },
   };
   const response = await worker.fetch(request("/mcp", {
