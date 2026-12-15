@@ -11,7 +11,7 @@ pub mod registry;
 pub mod relay;
 pub mod sway;
 
-pub use config::{AppConfig, AppPaths};
+pub use config::{AppConfig, AppPaths, SecurityConfig, SecurityMode};
 pub use daemon::{DaemonError, run_daemon};
 pub use ipc::{IpcAction, IpcRequest, IpcResponse, request};
 pub use registry::{ToolDefinition, ToolRegistry, ToolState};
