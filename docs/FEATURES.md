@@ -136,7 +136,7 @@ The Tool Registry is the source of truth for MCP discovery, invocation and dashb
 
 ## 13. Implementation snapshot
 
-The initial Tool Registry source currently contains four system/filesystem candidate definitions. They are reported as unavailable until their owning engines exist; registering a schema does not imply the operation is implemented. No local engine capability is currently marked as verified.
+The current Registry includes implemented Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. These handlers pass CI tests, but live behavior on the target Arch/SwayFX desktop has not yet been verified. Desktop control, AT-SPI, Firefox, MCP, Cloudflare and Tauri capabilities remain pending.
 
 ## 14. Approved MVP delivery order
 
