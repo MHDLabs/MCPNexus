@@ -180,14 +180,18 @@ fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<()
     if let Some(allowed) = schema.get("enum").and_then(Value::as_array)
         && !allowed.iter().any(|candidate| candidate == value)
     {
-        return Err(format!("invalid arguments at {path}: value is not one of the allowed options"));
+        return Err(format!(
+            "invalid arguments at {path}: value is not one of the allowed options"
+        ));
     }
 
     if let Some(object) = value.as_object() {
         if let Some(required) = schema.get("required").and_then(Value::as_array) {
             for field in required.iter().filter_map(Value::as_str) {
                 if !object.contains_key(field) {
-                    return Err(format!("invalid arguments at {path}: missing required property {field}"));
+                    return Err(format!(
+                        "invalid arguments at {path}: missing required property {field}"
+                    ));
                 }
             }
         }
@@ -196,7 +200,9 @@ fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<()
             if let Some(key) = object.keys().find(|key| {
                 !properties.is_some_and(|properties| properties.contains_key(key.as_str()))
             }) {
-                return Err(format!("invalid arguments at {path}: unknown property {key}"));
+                return Err(format!(
+                    "invalid arguments at {path}: unknown property {key}"
+                ));
             }
         }
         if let Some(properties) = properties {
@@ -220,7 +226,9 @@ fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<()
         if let Some(maximum) = schema.get("maxLength").and_then(Value::as_u64)
             && text.chars().count() as u64 > maximum
         {
-            return Err(format!("invalid arguments at {path}: string exceeds {maximum} characters"));
+            return Err(format!(
+                "invalid arguments at {path}: string exceeds {maximum} characters"
+            ));
         }
         if schema.get("format").and_then(Value::as_str) == Some("uri")
             && !(text.starts_with("https://") || text.starts_with("http://"))

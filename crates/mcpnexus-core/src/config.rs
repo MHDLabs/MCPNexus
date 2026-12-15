@@ -230,11 +230,17 @@ mod tests {
 
     #[test]
     fn legacy_shared_token_migrates_to_daemon_relay_credential() {
-        let config: AppConfig = toml::from_str(r#"
+        let config: AppConfig = toml::from_str(
+            r#"
             [cloudflare]
             auth_token = "legacy-secret"
-        "#).unwrap();
-        assert_eq!(config.cloudflare.relay_token.as_deref(), Some("legacy-secret"));
+        "#,
+        )
+        .unwrap();
+        assert_eq!(
+            config.cloudflare.relay_token.as_deref(),
+            Some("legacy-secret")
+        );
         assert!(config.cloudflare.client_token.is_none());
     }
 
