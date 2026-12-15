@@ -169,9 +169,9 @@ pub async fn info(args: &Value) -> Result<Value, String> {
         "description":proxy.description().await.unwrap_or_default(),
         "child_count":children.len(),
         "actions":actions.iter().map(|action| json!({
-            "name":action.name,
-            "description":action.description,
-            "keybinding":action.keybinding
+            "name":&action.name,
+            "description":&action.description,
+            "keybinding":&action.keybinding
         })).collect::<Vec<_>>()
     }))
 }
