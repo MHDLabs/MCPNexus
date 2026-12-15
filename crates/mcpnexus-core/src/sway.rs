@@ -302,7 +302,7 @@ fn collect_windows(node: &Value, windows: &mut Vec<Value>) {
     }
 }
 
-fn find_window<'a>(node: &'a Value, id: u64) -> Option<&'a Value> {
+fn find_window(node: &Value, id: u64) -> Option<&Value> {
     if node["id"].as_u64() == Some(id) {
         return Some(node);
     }
