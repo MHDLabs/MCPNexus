@@ -92,9 +92,22 @@ Coordinates and scroll deltas are range-checked. The current implementation does
 
 Browser action tools are hidden from MCP discovery until the extension sends its ready event. The daemon correlates request IDs across the private Unix socket and Native Messaging host. See [Firefox Integration](FIREFOX.md) for installation, limitations and trust implications.
 
+## AT-SPI2 accessibility
+
+| Tool | Purpose | Availability |
+| --- | --- | --- |
+| `accessibility_status` | Report AT-SPI2 session bus availability. | Always available. |
+| `accessibility_tree` | Read a bounded accessibility tree snapshot (up to 1,000 nodes and depth 20). | AT-SPI2 bus available. |
+| `accessibility_element_info` | Inspect an element by its `bus|object-path` ID, including available actions. | AT-SPI2 bus available. |
+| `accessibility_action` | Invoke a named action exposed by the element. | AT-SPI Action interface. |
+| `accessibility_focus` | Request focus through the Component interface. | AT-SPI Component interface. |
+| `accessibility_read_text` | Read up to 50,000 characters from a Text interface. | AT-SPI Text interface. |
+| `accessibility_set_text` | Replace text through EditableText, capped at 50,000 bytes. | AT-SPI EditableText interface. |
+
+The daemon detects AT-SPI2 bus availability at startup. If unavailable, semantic tools are omitted from MCP discovery until the daemon is restarted after accessibility is enabled. Individual controls may not expose every AT-SPI interface.
+
 ## Not implemented yet
 
-- AT-SPI2 accessibility tree inspection and semantic interaction.
 - Named persistent MCP client sessions. The current Streamable HTTP endpoint is stateless and reports relay health/in-flight requests only.
 
 Do not infer that a page or capability exists because it appears in the product roadmap or dashboard navigation.
