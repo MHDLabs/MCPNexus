@@ -243,6 +243,7 @@ pub async fn execute(
         "desktop_window_resize" => crate::sway::window_resize(&args).await,
         "desktop_pointer_move" => crate::sway::pointer_move(&args).await,
         "desktop_click" => crate::sway::click(&args).await,
+        "desktop_scroll" => crate::sway::scroll(&args).await,
         "desktop_type_text" => crate::sway::type_text(&args).await,
         "desktop_hotkey" => crate::sway::hotkey(&args).await,
         _ => Err(format!("tool has no execution handler: {name}")),
