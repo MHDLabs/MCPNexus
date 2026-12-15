@@ -40,7 +40,15 @@ pub async fn run_relay_loop(
 
     loop {
         *state.write().await = "connecting".into();
-        match connect_and_serve(&url, &token, registry.clone(), terminals.clone()).await {
+        match connect_and_serve(
+            &url,
+            &token,
+            registry.clone(),
+            terminals.clone(),
+            state.clone(),
+        )
+        .await
+        {
             Ok(()) => warn!(event = "relay_disconnected"),
             Err(error) => warn!(event = "relay_connection_error", error = %error),
         }
@@ -71,6 +79,7 @@ async fn connect_and_serve(
     token: &str,
     registry: Arc<Mutex<ToolRegistry>>,
     terminals: TerminalManager,
+    state: Arc<RwLock<String>>,
 ) -> Result<(), String> {
     let mut request = url
         .into_client_request()
@@ -81,6 +90,7 @@ async fn connect_and_serve(
     let (socket, _) = connect_async(request)
         .await
         .map_err(|error| error.to_string())?;
+    *state.write().await = "online".into();
     info!(event = "relay_connected", endpoint = %url);
 
     let (mut sink, mut stream) = socket.split();
