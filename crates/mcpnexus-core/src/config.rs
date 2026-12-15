@@ -58,6 +58,16 @@ pub struct CloudflareConfig {
     pub endpoint: Option<String>,
 }
 
+impl Default for CloudflareConfig {
+    fn default() -> Self {
+        Self {
+            account_id: None,
+            worker_name: "mcpnexus".into(),
+            endpoint: None,
+        }
+    }
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
