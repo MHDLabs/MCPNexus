@@ -669,9 +669,11 @@ mod tests {
     #[tokio::test]
     async fn service_action_rejects_unknown_scope() {
         assert!(
-            service_action(&json!({"service":"example.service","action":"start","scope":"invalid"}))
-                .await
-                .is_err()
+            service_action(
+                &json!({"service":"example.service","action":"start","scope":"invalid"})
+            )
+            .await
+            .is_err()
         );
     }
 
