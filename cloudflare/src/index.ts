@@ -323,10 +323,21 @@ function validOrigin(request: Request, endpoint: URL): boolean {
   }
 }
 
+function constantTimeEqual(left: string, right: string): boolean {
+  let difference = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index += 1) {
+    difference |= (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0);
+  }
+  return difference === 0;
+}
+
 function authorized(request: Request, env: Env): boolean {
   const expected = env.MCPNEXUS_AUTH_TOKEN;
-  if (!expected) return false;
-  return request.headers.get("authorization") === `Bearer ${expected}`;
+  const authorization = request.headers.get("authorization") ?? "";
+  const prefix = "Bearer ";
+  if (!expected || !authorization.startsWith(prefix)) return false;
+  return constantTimeEqual(authorization.slice(prefix.length), expected);
 }
 
 function jsonError(id: unknown, code: number, message: string, status: number): Response {
