@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/mcpnexus-core", "crates/mhd-mcp"]
+members = ["crates/mcpnexus-core", "crates/mhd-mcp", "crates/mcpnexus-dashboard"]
 
 [workspace.package]
 version = "0.1.0"

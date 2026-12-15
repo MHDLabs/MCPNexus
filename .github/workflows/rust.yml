@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   rust:
@@ -20,6 +20,22 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev patchelf file
+      - name: Resolve workspace and refresh lockfile
+        run: cargo check --workspace
+      - name: Commit refreshed lockfile
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.lock
+            git commit -m "build: refresh Cargo.lock"
+            git push
+          fi
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run tests
@@ -51,13 +67,16 @@ jobs:
 
   arch-linux:
     name: Arch Linux build and test
+    needs: rust
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
       - name: Install Arch build dependencies
-        run: pacman -Syu --noconfirm --needed rust cargo git
+        run: pacman -Syu --noconfirm --needed rust cargo git webkit2gtk-4.1 gtk3 libayatana-appindicator librsvg openssl pkgconf curl file
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && 'main' || github.sha }}
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run workspace tests
@@ -66,3 +85,16 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Build release binaries
         run: cargo build --release --workspace --locked
+      - name: Prepare release artifacts
+        run: |
+          mkdir -p dist
+          install -Dm755 target/release/mhd-mcp dist/mhd-mcp
+          install -Dm755 target/release/mcpnexus-dashboard dist/mcpnexus-dashboard
+          install -Dm644 packaging/arch/PKGBUILD dist/PKGBUILD
+          sha256sum dist/mhd-mcp dist/mcpnexus-dashboard > dist/SHA256SUMS
+      - name: Upload Arch release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcpnexus-arch-x86_64
+          path: dist/
+          if-no-files-found: error
