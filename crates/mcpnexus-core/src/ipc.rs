@@ -1,3 +1,4 @@
+use crate::config::SecurityMode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::{
@@ -21,6 +22,8 @@ pub enum IpcAction {
     ToolsList,
     ToolsInfo { name: String },
     ToolsSetEnabled { name: String, enabled: bool },
+    SecurityStatus,
+    SecuritySetMode { mode: SecurityMode },
     ToolCall { name: String, arguments: Value },
 }
 
