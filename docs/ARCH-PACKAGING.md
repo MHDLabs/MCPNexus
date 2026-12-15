@@ -37,7 +37,7 @@ mhd-mcp status
 mhd-mcp logs --follow
 ```
 
-The service runs as the logged-in user. It does not require root and inherits that user's environment. Desktop integrations require a graphical user session and its relevant environment variables (including `SWAYSOCK` for Sway IPC). The Tauri dashboard requires WebKitGTK/GTK and the system tray host. Firefox tools require Firefox, the installed Native Messaging manifest and the extension loaded into the user's profile.
+The service runs as the logged-in user. It does not require root and inherits that user's environment. Desktop integrations require a graphical user session and its relevant environment variables (including `SWAYSOCK` for Sway IPC). The Tauri dashboard requires WebKitGTK/GTK and the system tray host. Firefox tools require Firefox, the installed Native Messaging manifest and the extension loaded into the user's profile. AT-SPI tools require an active accessibility bus, normally provided by `at-spi2-core`, and applications that expose the relevant interfaces.
 
 To stop and disable it:
 
