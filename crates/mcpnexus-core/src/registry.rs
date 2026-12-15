@@ -228,7 +228,7 @@ impl ToolRegistry {
     }
 
     pub async fn detect(disabled: &[String]) -> Self {
-        let mut registry = Self::new(disabled);
+        let mut registry = Self::new(&[]);
         let capabilities = crate::sway::capabilities().await.unwrap_or(Value::Null);
 
         if !capabilities["window_management"].as_bool().unwrap_or(false) {
@@ -263,13 +263,16 @@ impl ToolRegistry {
                 );
             }
         }
+        for name in disabled {
+            if let Some(tool) = registry.tools.get_mut(name) {
+                tool.state = ToolState::Disabled;
+            }
+        }
         registry
     }
 
     pub fn mark_unavailable(&mut self, name: &str, reason: impl Into<String>) {
-        if let Some(tool) = self.tools.get_mut(name)
-            && tool.state != ToolState::Disabled
-        {
+        if let Some(tool) = self.tools.get_mut(name) {
             tool.state = ToolState::Unavailable;
             tool.reason = Some(reason.into());
         }
@@ -288,7 +291,7 @@ impl ToolRegistry {
             .tools
             .get_mut(name)
             .ok_or_else(|| format!("unknown tool: {name}"))?;
-        if enabled && tool.state == ToolState::Unavailable {
+        if enabled && tool.reason.is_some() {
             return Err(tool
                 .reason
                 .clone()
@@ -297,7 +300,7 @@ impl ToolRegistry {
         if enabled {
             tool.state = ToolState::Available;
             tool.reason = None;
-        } else {
+        } else if tool.state != ToolState::Unavailable {
             tool.state = ToolState::Disabled;
         }
         Ok(())
@@ -330,6 +333,11 @@ mod tests {
             ToolState::Unavailable
         );
         assert!(registry.set_enabled("desktop_click", true).is_err());
+        registry.set_enabled("desktop_click", false).unwrap();
+        assert_eq!(
+            registry.get("desktop_click").unwrap().state,
+            ToolState::Unavailable
+        );
     }
 
     #[test]
