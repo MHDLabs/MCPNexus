@@ -12,7 +12,7 @@ The command name **mhd-mcp** is a provisional working name from the planning sta
 
 ## 3. Command groups
 
-The command groups are being implemented in phases. The lifecycle, status, logs, config, and initial tools commands have source implementations. Cloudflare, MCP, and dashboard commands currently return explicit not-implemented messages until their respective milestones are delivered.
+The lifecycle, status, logs, config, and tools list/info/enable/disable/call commands have source implementations. The tools call command accepts a JSON argument object and dispatches through the daemon's shared Tool Registry. Cloudflare, MCP, and dashboard commands currently return explicit not-implemented messages until their respective milestones are delivered.
 
 | Command | Purpose |
 | --- | --- |
@@ -30,6 +30,7 @@ The command groups are being implemented in phases. The lifecycle, status, logs,
 | tools info NAME | Show a tool's schema and metadata |
 | tools enable NAME | Enable a registered tool |
 | tools disable NAME | Disable a registered tool |
+| tools call NAME --arguments JSON | Invoke an available local tool through the Core |
 | mcp status | Show MCP endpoint and transport state |
 | mcp clients | Show observable client/session information |
 | config show | Display effective configuration with sensitive values masked |
