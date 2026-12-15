@@ -630,4 +630,54 @@ mod tests {
     fn cpu_usage_rejects_invalid_samples() {
         assert_eq!(cpu_usage("bad", "bad"), None);
     }
+
+    #[tokio::test]
+    async fn filesystem_write_read_delete_round_trip() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("note.txt");
+        let path = path.to_string_lossy().to_string();
+
+        files_write(&json!({"path":path,"content":"mcpnexus test"}))
+            .await
+            .unwrap();
+        let result = files_read(&json!({"path":path})).await.unwrap();
+        assert_eq!(result["content"], "mcpnexus test");
+        files_delete(&json!({"path":path})).await.unwrap();
+        assert!(!Path::new(&path).exists());
+    }
+
+    #[tokio::test]
+    async fn one_shot_terminal_returns_command_output() {
+        let result = execute_command(&json!({
+            "command":"printf",
+            "args":["%s","mcpnexus"]
+        }))
+        .await
+        .unwrap();
+        assert_eq!(result["success"], true);
+        assert_eq!(result["stdout"], "mcpnexus");
+    }
+
+    #[tokio::test]
+    async fn interactive_terminal_accepts_input_and_buffers_output() {
+        let manager = TerminalManager::default();
+        let started = manager.start(&json!({"command":"cat"})).await.unwrap();
+        let session_id = started["session_id"].as_str().unwrap();
+
+        manager
+            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\\n"}))
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+
+        let result = manager
+            .read(&json!({"session_id":session_id}))
+            .await
+            .unwrap();
+        assert!(result["output"].as_str().unwrap().contains("hello-mcpnexus"));
+        manager
+            .close(&json!({"session_id":session_id}))
+            .await
+            .unwrap();
+    }
 }
