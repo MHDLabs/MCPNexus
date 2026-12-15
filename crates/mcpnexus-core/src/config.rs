@@ -57,7 +57,7 @@ pub struct CloudflareConfig {
     pub worker_name: String,
     pub endpoint: Option<String>,
     pub auth_token: Option<String>,
-
+}
 
 impl Default for CloudflareConfig {
     fn default() -> Self {
