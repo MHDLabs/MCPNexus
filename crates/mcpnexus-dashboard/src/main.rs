@@ -95,9 +95,7 @@ async fn security_set_mode(mode: String) -> Result<Value, String> {
         "trusted" => SecurityMode::Trusted,
         _ => return Err("mode must be restricted or trusted".into()),
     };
-    let response = ipc(IpcAction::SecuritySetMode { mode }).await?;
-    ensure_ok(&response)?;
-    Ok(response.data.unwrap_or(Value::Null))
+    ipc(IpcAction::SecuritySetMode { mode }).await
 }
 
 #[tauri::command]
