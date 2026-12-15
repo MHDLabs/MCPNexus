@@ -8,7 +8,7 @@ url="https://github.com/MHDLabs/MCPNexus"
 license=('MIT')
 depends=('glibc' 'gcc-libs' 'curl' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg')
 makedepends=('rust' 'cargo' 'git')
-optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input' 'wtype: keyboard input' 'systemd: user service management')
+optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input and scrolling' 'wtype: keyboard input' 'firefox: Firefox browser integration' 'systemd: user service management')
 source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#tag=v${pkgver}")
 sha256sums=('SKIP')
 
@@ -32,6 +32,9 @@ package() {
   install -Dm755 target/release/mcpnexus-dashboard "${pkgdir}/usr/bin/mcpnexus-dashboard"
   install -Dm644 packaging/desktop/mcpnexus.desktop "${pkgdir}/usr/share/applications/mcpnexus.desktop"
   install -Dm644 crates/mcpnexus-dashboard/icons/icon.png "${pkgdir}/usr/share/icons/hicolor/64x64/apps/mcpnexus.png"
+  install -Dm644 packaging/firefox/dev.mhdlabs.mcpnexus.json "${pkgdir}/usr/lib/mozilla/native-messaging-hosts/dev.mhdlabs.mcpnexus.json"
+  install -d "${pkgdir}/usr/share/mcpnexus/firefox-extension"
+  cp -a firefox-extension/. "${pkgdir}/usr/share/mcpnexus/firefox-extension/"
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 packaging/systemd/mcpnexus.service "${pkgdir}/usr/lib/systemd/user/mcpnexus.service"
   install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
