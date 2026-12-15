@@ -28,50 +28,105 @@ pub struct ToolRegistry {
 impl ToolRegistry {
     pub fn new(disabled: &[String]) -> Self {
         let candidates = [
-            ("system_info", "Read operating system and host information.", "system",
-             json!({"type":"object","properties":{},"additionalProperties":false})),
-            ("system_resource_usage", "Read CPU, memory and load metrics.", "system",
-             json!({"type":"object","properties":{},"additionalProperties":false})),
-            ("system_list_services", "List visible user and system services.", "system",
-             json!({"type":"object","properties":{},"additionalProperties":false})),
-            ("system_service_action", "Start, stop or restart a systemd service.", "system",
-             json!({"type":"object","properties":{"service":{"type":"string"},"action":{"type":"string","enum":["start","stop","restart"]},"scope":{"type":"string","enum":["user","system"]}},"required":["service","action"],"additionalProperties":false})),
-            ("files_list", "List entries in a local directory.", "filesystem",
-             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false})),
-            ("files_read", "Read a UTF-8 text file up to 1 MiB.", "filesystem",
-             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false})),
-            ("files_write", "Create or replace a UTF-8 text file up to 1 MiB.", "filesystem",
-             json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"],"additionalProperties":false})),
-            ("files_search", "Search file and directory names under a root path.", "filesystem",
-             json!({"type":"object","properties":{"path":{"type":"string"},"query":{"type":"string"}},"required":["path","query"],"additionalProperties":false})),
-            ("files_delete", "Delete a file or symbolic link, not a directory.", "filesystem",
-             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false})),
-            ("process_list", "List visible Linux processes.", "process",
-             json!({"type":"object","properties":{},"additionalProperties":false})),
-            ("process_get_info", "Inspect a process by PID.", "process",
-             json!({"type":"object","properties":{"pid":{"type":"integer","minimum":1}},"required":["pid"],"additionalProperties":false})),
-            ("process_kill", "Request graceful SIGTERM for a process.", "process",
-             json!({"type":"object","properties":{"pid":{"type":"integer","minimum":2}},"required":["pid"],"additionalProperties":false})),
-            ("terminal_execute_command", "Execute one command without a shell and return bounded output.", "terminal",
-             json!({"type":"object","properties":{"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"},"timeout_ms":{"type":"integer","minimum":100,"maximum":120000}},"required":["command"],"additionalProperties":false})),
+            (
+                "system_info",
+                "Read operating system and host information.",
+                "system",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "system_resource_usage",
+                "Read CPU, memory and load metrics.",
+                "system",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "system_list_services",
+                "List visible user and system services.",
+                "system",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "system_service_action",
+                "Start, stop or restart a systemd service.",
+                "system",
+                json!({"type":"object","properties":{"service":{"type":"string"},"action":{"type":"string","enum":["start","stop","restart"]},"scope":{"type":"string","enum":["user","system"]}},"required":["service","action"],"additionalProperties":false}),
+            ),
+            (
+                "files_list",
+                "List entries in a local directory.",
+                "filesystem",
+                json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+            ),
+            (
+                "files_read",
+                "Read a UTF-8 text file up to 1 MiB.",
+                "filesystem",
+                json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+            ),
+            (
+                "files_write",
+                "Create or replace a UTF-8 text file up to 1 MiB.",
+                "filesystem",
+                json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"],"additionalProperties":false}),
+            ),
+            (
+                "files_search",
+                "Search file and directory names under a root path.",
+                "filesystem",
+                json!({"type":"object","properties":{"path":{"type":"string"},"query":{"type":"string"}},"required":["path","query"],"additionalProperties":false}),
+            ),
+            (
+                "files_delete",
+                "Delete a file or symbolic link, not a directory.",
+                "filesystem",
+                json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+            ),
+            (
+                "process_list",
+                "List visible Linux processes.",
+                "process",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "process_get_info",
+                "Inspect a process by PID.",
+                "process",
+                json!({"type":"object","properties":{"pid":{"type":"integer","minimum":1}},"required":["pid"],"additionalProperties":false}),
+            ),
+            (
+                "process_kill",
+                "Request graceful SIGTERM for a process.",
+                "process",
+                json!({"type":"object","properties":{"pid":{"type":"integer","minimum":2}},"required":["pid"],"additionalProperties":false}),
+            ),
+            (
+                "terminal_execute_command",
+                "Execute one command without a shell and return bounded output.",
+                "terminal",
+                json!({"type":"object","properties":{"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"},"timeout_ms":{"type":"integer","minimum":100,"maximum":120000}},"required":["command"],"additionalProperties":false}),
+            ),
         ];
 
-        let tools = candidates.into_iter().map(|(name, description, engine, input_schema)| {
-            let is_disabled = disabled.iter().any(|item| item == name);
-            let definition = ToolDefinition {
-                name: name.into(),
-                description: description.into(),
-                engine: engine.into(),
-                input_schema,
-                state: if is_disabled {
-                    ToolState::Disabled
-                } else {
-                    ToolState::Available
-                },
-                reason: None,
-            };
-            (name.into(), definition)
-        }).collect();
+        let tools = candidates
+            .into_iter()
+            .map(|(name, description, engine, input_schema)| {
+                let is_disabled = disabled.iter().any(|item| item == name);
+                let definition = ToolDefinition {
+                    name: name.into(),
+                    description: description.into(),
+                    engine: engine.into(),
+                    input_schema,
+                    state: if is_disabled {
+                        ToolState::Disabled
+                    } else {
+                        ToolState::Available
+                    },
+                    reason: None,
+                };
+                (name.into(), definition)
+            })
+            .collect();
 
         Self { tools }
     }
@@ -85,7 +140,10 @@ impl ToolRegistry {
     }
 
     pub fn set_enabled(&mut self, name: &str, enabled: bool) -> Result<(), String> {
-        let tool = self.tools.get_mut(name).ok_or_else(|| format!("unknown tool: {name}"))?;
+        let tool = self
+            .tools
+            .get_mut(name)
+            .ok_or_else(|| format!("unknown tool: {name}"))?;
         tool.state = if enabled {
             ToolState::Available
         } else {
@@ -103,8 +161,14 @@ mod tests {
     #[test]
     fn disabled_tools_are_not_available() {
         let registry = ToolRegistry::new(&["system_info".into()]);
-        assert_eq!(registry.get("system_info").unwrap().state, ToolState::Disabled);
-        assert_eq!(registry.get("files_list").unwrap().state, ToolState::Available);
+        assert_eq!(
+            registry.get("system_info").unwrap().state,
+            ToolState::Disabled
+        );
+        assert_eq!(
+            registry.get("files_list").unwrap().state,
+            ToolState::Available
+        );
     }
 
     #[test]

@@ -163,7 +163,9 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                 ToolState::Unavailable => {
                     return IpcResponse::failure(
                         id,
-                        definition.reason.unwrap_or_else(|| format!("tool is unavailable: {name}")),
+                        definition
+                            .reason
+                            .unwrap_or_else(|| format!("tool is unavailable: {name}")),
                     );
                 }
                 ToolState::Available => {}
