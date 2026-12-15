@@ -191,6 +191,12 @@ impl ToolRegistry {
                 json!({"type":"object","properties":{"button":{"type":"string","enum":["left","right","middle"]},"count":{"type":"integer","minimum":1,"maximum":2}},"additionalProperties":false}),
             ),
             (
+                "desktop_scroll",
+                "Scroll vertically or horizontally using the detected ydotool wheel support.",
+                "desktop",
+                json!({"type":"object","properties":{"horizontal":{"type":"integer","minimum":-1000,"maximum":1000},"vertical":{"type":"integer","minimum":-1000,"maximum":1000}},"required":["vertical"],"additionalProperties":false}),
+            ),
+            (
                 "desktop_type_text",
                 "Type text through the installed wtype helper.",
                 "desktop",
@@ -254,6 +260,12 @@ impl ToolRegistry {
                     "ydotool and its daemon socket are required for pointer input",
                 );
             }
+        }
+        if !capabilities["scroll_input"].as_bool().unwrap_or(false) {
+            registry.mark_unavailable(
+                "desktop_scroll",
+                "the installed ydotool must support mousemove --wheel and its daemon socket must be available",
+            );
         }
         if !capabilities["keyboard_input"].as_bool().unwrap_or(false) {
             for name in ["desktop_type_text", "desktop_hotkey"] {
