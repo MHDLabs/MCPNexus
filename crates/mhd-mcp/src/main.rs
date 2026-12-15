@@ -3,6 +3,9 @@ use clap::{Parser, Subcommand};
 use mcpnexus_core::{AppConfig, AppPaths, IpcAction, request, run_daemon};
 use serde_json::Value;
 use std::{
+    fs,
+    io::{self, Write},
+    path::PathBuf,
     process::{Command, Stdio},
     time::Duration,
 };
@@ -95,11 +98,9 @@ async fn main() -> Result<()> {
         Commands::Status => print_response(&paths, IpcAction::Status).await?,
         Commands::Logs { follow, lines } => logs(&paths, follow, lines).await?,
         Commands::Cloudflare { command } => match command {
-            CloudflareCommands::Setup => {
-                bail!("Cloudflare provisioning is scheduled for the relay milestone.")
-            }
-            CloudflareCommands::Status => bail!("Cloudflare relay is not implemented yet."),
-            CloudflareCommands::Deploy => bail!("Cloudflare deployment is not implemented yet."),
+            CloudflareCommands::Setup => cloudflare_setup(&paths)?,
+            CloudflareCommands::Status => cloudflare_status(&paths).await?,
+            CloudflareCommands::Deploy => cloudflare_deploy(&paths).await?,
         },
         Commands::Tools { command } => match command {
             ToolCommands::List => print_response(&paths, IpcAction::ToolsList).await?,
@@ -263,5 +264,110 @@ fn edit_config(paths: &AppPaths) -> Result<()> {
         bail!("editor exited with {status}");
     }
     let _ = AppConfig::load(paths).context("edited configuration is invalid")?;
+    Ok(())
+}
+
+fn cloudflare_template_dir(paths: &AppPaths) -> PathBuf {
+    paths.data_dir.join("cloudflare")
+}
+
+fn ensure_cloudflare_template(paths: &AppPaths) -> Result<PathBuf> {
+    let root = cloudflare_template_dir(paths);
+    let source_dir = root.join("src");
+    fs::create_dir_all(&source_dir)?;
+    fs::write(root.join("wrangler.toml"), include_str!("../../../cloudflare/wrangler.toml"))?;
+    fs::write(root.join("package.json"), include_str!("../../../cloudflare/package.json"))?;
+    fs::write(root.join("package-lock.json"), include_str!("../../../cloudflare/package-lock.json"))?;
+    fs::write(root.join("tsconfig.json"), include_str!("../../../cloudflare/tsconfig.json"))?;
+    fs::write(root.join("README.md"), include_str!("../../../cloudflare/README.md"))?;
+    fs::write(source_dir.join("index.ts"), include_str!("../../../cloudflare/src/index.ts"))?;
+    Ok(root)
+}
+
+fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
+    paths.ensure()?;
+    let template = ensure_cloudflare_template(paths)?;
+    let mut config = AppConfig::load(paths)?;
+    if config.cloudflare.auth_token.as_deref().is_none_or(str::is_empty) {
+        config.cloudflare.auth_token = Some(uuid::Uuid::new_v4().simple().to_string());
+    }
+
+    println!("Worker base URL (example: https://mcpnexus-relay.<account>.workers.dev).");
+    println!("Leave empty to configure it later with mhd-mcp config edit.");
+    print!("Worker URL: ");
+    io::stdout().flush()?;
+    let mut endpoint = String::new();
+    io::stdin().read_line(&mut endpoint)?;
+    let endpoint = endpoint.trim();
+    if !endpoint.is_empty() {
+        if !endpoint.starts_with("https://") {
+            bail!("Worker URL must use HTTPS");
+        }
+        config.cloudflare.endpoint = Some(endpoint.trim_end_matches('/').to_owned());
+    }
+    config.save(paths)?;
+    println!("Cloudflare template: {}", template.display());
+    println!("Relay token generated and stored locally; config show masks it.");
+    println!("Run mhd-mcp cloudflare deploy to deploy the Worker and upload the token secret.");
+    Ok(())
+}
+
+async fn cloudflare_status(paths: &AppPaths) -> Result<()> {
+    let config = AppConfig::load(paths)?;
+    let endpoint = config.cloudflare.endpoint.as_deref()
+        .ok_or_else(|| anyhow::anyhow!("Worker URL is not configured; run mhd-mcp cloudflare setup"))?;
+    let url = format!("{}/health", endpoint.trim_end_matches('/'));
+    let output = tokio::process::Command::new("curl")
+        .args(["--fail", "--silent", "--show-error", "--max-time", "10", &url])
+        .output().await
+        .context("curl is required to query Cloudflare relay status")?;
+    if !output.status.success() {
+        bail!("Cloudflare health request failed: {}", String::from_utf8_lossy(&output.stderr));
+    }
+    println!("{}", String::from_utf8_lossy(&output.stdout));
+    Ok(())
+}
+
+async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
+    paths.ensure()?;
+    let template = ensure_cloudflare_template(paths)?;
+    let config = AppConfig::load(paths)?;
+    let token = config.cloudflare.auth_token.as_deref()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before deployment"))?;
+
+    let install = tokio::process::Command::new("npm")
+        .args(["ci", "--no-audit", "--no-fund"])
+        .current_dir(&template)
+        .status().await
+        .context("npm is required to install Cloudflare Worker tooling")?;
+    if !install.success() { bail!("npm ci failed with {install}"); }
+
+    let deploy = tokio::process::Command::new("npx")
+        .args(["wrangler", "deploy"])
+        .current_dir(&template)
+        .status().await
+        .context("Wrangler could not be started; ensure Cloudflare login is configured")?;
+    if !deploy.success() { bail!("wrangler deploy failed with {deploy}"); }
+
+    let mut secret = Command::new("npx")
+        .args(["wrangler", "secret", "put", "MCPNEXUS_AUTH_TOKEN"])
+        .current_dir(&template)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .context("could not start wrangler secret put")?;
+    if let Some(mut stdin) = secret.stdin.take() {
+        stdin.write_all(token.as_bytes())?;
+        stdin.write_all(b"\n")?;
+    }
+    let secret_status = secret.wait()?;
+    if !secret_status.success() {
+        bail!("wrangler could not upload MCPNEXUS_AUTH_TOKEN");
+    }
+
+    println!("Cloudflare Worker deployed and relay secret uploaded.");
+    println!("Configure the Worker base URL with mhd-mcp config edit if it is not already set.");
     Ok(())
 }
