@@ -193,6 +193,7 @@ async fn connect_and_serve(
 
     drop(sender);
     let _ = writer.await;
+    Err(disconnect_reason)
 }
 
 #[cfg(test)]
