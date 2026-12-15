@@ -1,6 +1,6 @@
 # Feature Catalogue
 
-This document describes the approved product capabilities. Every item remains **Planned** until implemented and verified on the target platform.
+This document describes the approved product capabilities and their current status. Source implementation, CI verification and target-platform runtime verification are separate states; a successful build does not imply a feature has been exercised in a real desktop session.
 
 ## 1. Feature status vocabulary
 
@@ -10,7 +10,7 @@ This document describes the approved product capabilities. Every item remains **
 - **Platform-dependent:** availability depends on compositor, browser, desktop session, permissions or operating-system support.
 - **Deferred:** intentionally postponed beyond the MVP.
 
-At the start of implementation, all application capabilities are Planned.
+The current source implementation and verified CI coverage are summarized in the project README, MCP tool catalogue and implementation plan. AT-SPI2 remains planned; the actual SwayFX/Firefox runtime and deployed relay still require integration validation.
 
 ## 2. Desktop and screen
 
@@ -22,7 +22,7 @@ At the start of implementation, all application capabilities are Planned.
 | double_click | Perform a double click | Pointer input |
 | scroll | Scroll at a position or over a target | Direction, amount and target semantics |
 
-Start with on-demand screenshots. Continuous/live viewing can be added after reliable single capture.
+On-demand screenshots, pointer/keyboard helpers, window inspection/control and capability-gated scrolling have source implementations. Real SwayFX session verification remains pending. Continuous/live viewing is deferred.
 
 ## 3. Keyboard
 
@@ -68,7 +68,7 @@ Accessibility complements pointer and keyboard control; it does not replace them
 | fill_form | Fill supported form fields |
 | browser_state | Report extension/native-host connection and browser state |
 
-Use a dedicated WebExtension and Native Messaging host connected to the existing Firefox installation. Operate on the user's real browser context, not an unrelated automation profile. Avoid naming collisions between Firefox and desktop accessibility tools by using clear namespaces or unique tool names.
+Implemented in `firefox-extension/` and `mhd-mcp native-host`, with a private Unix-socket bridge and correlated requests. Tools cover tab listing/activation/navigation/closing, page reading, element clicking and form filling. A real Firefox profile test remains pending. AT-SPI semantic interaction remains planned.
 
 ## 7. Filesystem
 
