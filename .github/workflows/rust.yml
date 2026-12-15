@@ -62,9 +62,13 @@ jobs:
       - name: Run Worker tests
         working-directory: cloudflare
         run: npm test
-      - name: Check dashboard frontend syntax
+      - name: Check dashboard and Firefox JavaScript
         working-directory: cloudflare
-        run: node --check ../crates/mcpnexus-dashboard/ui/app.js
+        run: |
+          node --check ../crates/mcpnexus-dashboard/ui/app.js
+          node --check ../firefox-extension/background.js
+          node --check ../firefox-extension/content.js
+          node -e 'JSON.parse(require("node:fs").readFileSync("../firefox-extension/manifest.json", "utf8"))'
 
   arch-linux:
     name: Arch Linux build and test
