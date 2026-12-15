@@ -1,26 +1,26 @@
 # Architecture Decision Log
 
-This document records the current product and architecture decisions. It is intentionally concise; implementation-level decisions may be added as separate records when the codebase exists.
+This document records accepted product and architecture decisions. Implementation-level decisions should be added when they become concrete.
 
 ## ADR-001 — Cloud AI, local execution
 
 **Status: Accepted**
 
-AI reasoning runs in a cloud provider or compatible MCP client. MCPNexus does not run a local AI model or autonomous agent.
+AI reasoning runs in a cloud provider or compatible MCP client. MCPNexus does not run a local language model or autonomous agent.
 
-**Reason:** The product is a local execution bridge, not another agent framework. This keeps model/provider concerns outside the local runtime.
+**Reason:** MCPNexus is a local execution bridge, not another agent framework.
 
-**Consequence:** The Core focuses on tool execution, transport, state, and platform integration.
+**Consequence:** The Core focuses on tool execution, transport, state and platform integration.
 
 ## ADR-002 — User-owned Cloudflare relay
 
 **Status: Accepted**
 
-Each user provisions the Worker and Durable Object resources in their own Cloudflare account.
+Each user provisions Worker and Durable Object resources in their own Cloudflare account.
 
-**Reason:** The project should not require a shared MHDLabs cloud account, central VPS, or centrally operated relay.
+**Reason:** No shared MHDLabs cloud account, central VPS or centrally operated relay should be required.
 
-**Consequence:** Local provisioning and deployment management are part of the product. Cloudflare is an intermediary and MCP traffic passes through its infrastructure.
+**Consequence:** Local provisioning and deployment management are product features. Cloudflare is an intermediary and MCP traffic passes through its infrastructure.
 
 ## ADR-003 — Outbound local connection
 
@@ -28,84 +28,92 @@ Each user provisions the Worker and Durable Object resources in their own Cloudf
 
 The local computer initiates and maintains an outbound WebSocket connection to its relay.
 
-**Reason:** This supports computers behind NAT or CGNAT without requiring inbound port forwarding or a public local listener.
+**Reason:** This supports computers behind NAT or CGNAT without inbound port forwarding or a public local listener.
 
-**Consequence:** Reconnection, stale-session cleanup, and offline behavior are core relay requirements.
+**Consequence:** Reconnection, stale-session cleanup and offline behavior are relay requirements.
 
-## ADR-004 — Rust shared Core
+## ADR-004 — Shared Rust Core
 
 **Status: Accepted**
 
-Core lifecycle, tool registration, configuration, dispatch, and local engine coordination belong in a shared Rust Core.
+Lifecycle, configuration, tool registration, dispatch and local engine coordination belong in one shared Rust Core.
 
-**Reason:** The CLI and Tauri dashboard need the same behavior and state without duplicate implementations.
+**Reason:** CLI, optional TUI and Tauri dashboard must share behavior and state.
 
-**Consequence:** Tauri is a presentation and management client. Headless execution must not depend on the GUI stack.
+**Consequence:** GUI and CLI are clients of the same Core API. Headless execution must not depend on the GUI stack.
 
 ## ADR-005 — Tauri dashboard and CLI
 
 **Status: Accepted**
 
-The product will provide a local Tauri desktop dashboard with tray integration and a CLI that can work without a graphical environment.
+The product includes a local Tauri desktop dashboard with system tray integration and a first-class CLI that works without a graphical environment.
 
-**Reason:** GUI management is convenient, but server/headless operation and terminal workflows must remain possible.
+**Reason:** Both graphical management and terminal/headless workflows are part of the approved product.
 
-**Consequence:** Both clients connect to the same daemon/Core API. The exact local IPC mechanism remains open.
+**Consequence:** Both clients manage the same daemon. Tauri is not a second runtime.
 
 ## ADR-006 — Arch Linux and SwayFX first
 
 **Status: Accepted**
 
-The first implementation target is Arch Linux with SwayFX on Wayland.
+The initial implementation target is Arch Linux with SwayFX on Wayland and Firefox.
 
-**Reason:** A focused platform target allows real desktop integration to be validated without promising broad compatibility prematurely.
+**Reason:** A focused platform target allows real desktop integration to be validated without premature cross-platform promises.
 
-**Consequence:** Wayland protocol availability and portal behavior must be detected and documented. Other compositors and operating systems are deferred.
+**Consequence:** Wayland protocol, portal, accessibility and tray availability must be detected and documented. Other platforms are post-MVP.
 
-## ADR-007 — Firefox through WebExtension and Native Messaging
-
-**Status: Accepted**
-
-The browser integration will use a Firefox WebExtension and a local Native Messaging host.
-
-**Reason:** The intended behavior is to interact with the user's actual Firefox installation and session.
-
-**Consequence:** Extension packaging, registration, permissions, and connection lifecycle need dedicated implementation work.
-
-## ADR-008 — MVP capability delivery before advanced hardening
+## ADR-007 — Firefox WebExtension and Native Messaging
 
 **Status: Accepted**
 
-The project prioritizes implementing its core product workflows before advanced security hardening, complex policy systems, or elaborate access controls.
+Firefox integration uses a dedicated WebExtension and a local Native Messaging host.
 
-**Reason:** The repository is at the initial product stage; extensive hardening work before the core exists would delay validation of the actual product.
+**Reason:** MCPNexus must interact with the user's real Firefox installation and session.
 
-**Consequence:** Basic functional boundaries remain part of the design, but advanced hardening is planned after the MVP's main flows work. This does not justify misleading security claims or ignoring an immediate issue that would directly break the product or cause data loss.
+**Consequence:** Extension packaging, registration and connection lifecycle are dedicated implementation work.
+
+## ADR-008 — MVP delivery before advanced hardening
+
+**Status: Accepted**
+
+Core product workflows take priority over advanced security hardening, complex policy systems and elaborate access controls.
+
+**Reason:** Extensive hardening before the core exists would delay validation and delivery of the actual product.
+
+**Consequence:** Preserve basic functional boundaries, but schedule advanced hardening after the MVP's primary flows. Do not let it block ordinary implementation. Immediate issues that directly threaten functionality or data must still be addressed.
 
 ## ADR-009 — MIT License
 
 **Status: Accepted**
 
-MCPNexus is distributed under the MIT License. The repository-level `LICENSE` file contains the full license text and identifies MHDLabs as the copyright holder for 2026.
+MCPNexus is distributed under the MIT License. The repository-level LICENSE file contains the license text and identifies MHDLabs as the copyright holder for 2026.
 
-**Reason:** The project is intended to be easy for developers to use, modify, share, and build upon.
+**Reason:** The project should be easy for developers to use, modify, share and build upon.
 
-**Consequence:** Contributions and distributions must preserve the copyright and permission notice as required by the MIT License.
+**Consequence:** Distributions must preserve the copyright and permission notice required by the license.
 
-## Open decisions
+## ADR-010 — Full MVP scope approved
 
-The following items are not yet finalized:
+**Status: Accepted**
 
-- Final executable name; mhd-mcp is only a provisional CLI name.
-- Exact local IPC protocol and daemon supervision strategy.
-- Final Rust crate/workspace layout.
-- Exact Worker/DO resource names and deployment packaging.
-- WebSocket message framing and reconnect policy.
-- Request timeout and concurrency limits.
-- Exact JSON Schemas for each MCP tool.
-- Final Tauri frontend stack and visual component library.
-- SwayFX support matrix for virtual pointer and keyboard protocols.
-- ScreenCast portal session lifecycle.
-- Release packaging format.
+The approved MVP includes the shared Rust Core, all documented local engines, CLI/headless operation, Firefox integration, user-owned Cloudflare relay, MCP endpoint, and local Tauri dashboard with system tray. The initial target is Arch Linux + SwayFX + Wayland + Firefox.
 
-Resolve open decisions when the corresponding roadmap phase begins. Avoid prematurely freezing details that require a small implementation spike.
+**Reason:** The product should be delivered as a complete local computer-control system rather than stopping at a narrow connectivity prototype.
+
+**Consequence:** All listed components remain in the MVP roadmap. Delivery is phased to preserve a working foundation and avoid duplicate implementations. Approval of scope does not mean the features are already implemented.
+
+## Open implementation decisions
+
+Resolve these when the corresponding phase begins; do not freeze details prematurely:
+
+- Final executable name; mhd-mcp remains provisional.
+- Exact Rust workspace/crate layout.
+- Local IPC protocol and daemon supervision.
+- Worker and Durable Object resource layout.
+- WebSocket framing, reconnect strategy and concurrency limits.
+- Exact MCP protocol revision and client compatibility matrix.
+- JSON Schemas for each tool.
+- Tauri frontend stack and component choices.
+- SwayFX support matrix for input protocols and screen capture.
+- Firefox extension packaging and installation approach.
+- Arch package format and release workflow.
