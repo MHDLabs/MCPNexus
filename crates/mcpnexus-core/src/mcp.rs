@@ -29,9 +29,9 @@ pub async fn handle(
 
     if !id.is_string() && id.as_i64().is_none() && id.as_u64().is_none() {
         return Some(rpc_error(
-            id,
+            Value::Null,
             -32600,
-            "JSON-RPC id must be a string or number",
+            "JSON-RPC id must be a string or integer",
         ));
     }
 

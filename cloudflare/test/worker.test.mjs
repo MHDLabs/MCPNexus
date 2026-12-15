@@ -218,6 +218,8 @@ test("MCP rejects fractional JSON-RPC IDs and non-object params", async () => {
     }),
   }), env);
   assert.equal(fractional.status, 400);
+  const fractionalBody = await fractional.json();
+  assert.equal(fractionalBody.id, null);
 
   const invalidParams = await worker.fetch(request("/mcp", {
     headers: {

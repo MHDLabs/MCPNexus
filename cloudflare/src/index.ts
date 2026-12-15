@@ -76,7 +76,7 @@ export default {
     if (Object.hasOwn(payload, "id")
       && typeof payload.id !== "string"
       && !(typeof payload.id === "number" && Number.isInteger(payload.id))) {
-      return jsonError(payload.id ?? null, -32600, "JSON-RPC id must be a string or integer", 400);
+      return jsonError(null, -32600, "JSON-RPC id must be a string or integer", 400);
     }
     if (payload.params !== undefined && !isRecord(payload.params)) {
       return jsonError(payload.id ?? null, -32602, "MCP params must be an object", 400);
