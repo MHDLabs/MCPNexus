@@ -1,0 +1,160 @@
+use crate::{
+    ToolRegistry, ToolState,
+    engines::{self, TerminalManager},
+};
+use serde_json::{Value, json};
+
+pub const MODERN_PROTOCOL_VERSION: &str = "2026-07-28";
+pub const LEGACY_PROTOCOL_VERSION: &str = "2025-11-25";
+
+pub async fn handle(
+    message: Value,
+    registry: &ToolRegistry,
+    terminals: &TerminalManager,
+) -> Option<Value> {
+    let id = message.get("id").cloned();
+    let method = message.get("method").and_then(Value::as_str);
+    let Some(method) = method else {
+        return id.map(|id| rpc_error(id, -32600, "invalid JSON-RPC request"));
+    };
+
+    let Some(id) = id else {
+        // Notifications do not receive JSON-RPC responses.
+        return None;
+    };
+
+    let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
+    let result = match method {
+        "ping" => Ok(json!({})),
+        "server/discover" => discover(),
+        "initialize" => initialize(&params),
+        "tools/list" => Ok(tools_list(registry)),
+        "tools/call" => call_tool(&params, registry, terminals).await,
+        _ => return Some(rpc_error(id, -32601, format!("method not found: {method}"))),
+    };
+
+    Some(match result {
+        Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
+        Err((code, message)) => rpc_error(id, code, message),
+    })
+}
+
+fn discover() -> Result<Value, (i64, String)> {
+    Ok(json!({
+        "protocolVersions":[MODERN_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
+        "capabilities":{"tools":{"listChanged":false}},
+        "serverInfo":{"name":"MCPNexus","version":crate::VERSION},
+    }))
+}
+
+fn initialize(params: &Value) -> Result<Value, (i64, String)> {
+    let requested = params.get("protocolVersion").and_then(Value::as_str)
+        .ok_or_else(|| (-32602, "initialize requires protocolVersion".to_owned()))?;
+    let selected = if requested == LEGACY_PROTOCOL_VERSION {
+        LEGACY_PROTOCOL_VERSION
+    } else {
+        LEGACY_PROTOCOL_VERSION
+    };
+    Ok(json!({
+        "protocolVersion":selected,
+        "capabilities":{"tools":{"listChanged":false}},
+        "serverInfo":{"name":"MCPNexus","version":crate::VERSION},
+        "instructions":"MCPNexus executes tools on the local computer. Tool availability reflects detected local capabilities."
+    }))
+}
+
+fn tools_list(registry: &ToolRegistry) -> Value {
+    let tools: Vec<Value> = registry.list().into_iter()
+        .filter(|tool| tool.state == ToolState::Available)
+        .map(|tool| json!({
+            "name":tool.name,
+            "description":tool.description,
+            "inputSchema":tool.input_schema,
+        }))
+        .collect();
+    json!({"tools":tools,"ttlMs":5_000,"cacheScope":"private"})
+}
+
+async fn call_tool(
+    params: &Value,
+    registry: &ToolRegistry,
+    terminals: &TerminalManager,
+) -> Result<Value, (i64, String)> {
+    let name = params.get("name").and_then(Value::as_str)
+        .ok_or_else(|| (-32602, "tools/call requires params.name".to_owned()))?;
+    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let definition = registry.get(name)
+        .ok_or_else(|| (-32602, format!("unknown tool: {name}")))?;
+    if definition.state != ToolState::Available {
+        return Ok(tool_error(format!("tool is not available: {name}")));
+    }
+
+    match engines::execute(name, arguments, terminals).await {
+        Ok(result) => {
+            if let Some(data) = result.get("data_base64").and_then(Value::as_str) {
+                let mime = result.get("mime_type").and_then(Value::as_str).unwrap_or("image/png");
+                Ok(json!({
+                    "content":[{"type":"image","data":data,"mimeType":mime}],
+                    "structuredContent":{"mime_type":mime,"size_bytes":result["size_bytes"]},
+                    "isError":false
+                }))
+            } else {
+                let text = serde_json::to_string(&result).unwrap_or_else(|_| "{}".into());
+                Ok(json!({
+                    "content":[{"type":"text","text":text}],
+                    "structuredContent":result,
+                    "isError":false
+                }))
+            }
+        }
+        Err(error) => Ok(tool_error(error)),
+    }
+}
+
+fn tool_error(message: String) -> Value {
+    json!({"content":[{"type":"text","text":message}],"isError":true})
+}
+
+fn rpc_error(id: Value, code: i64, message: impl Into<String>) -> Value {
+    json!({
+        "jsonrpc":"2.0",
+        "id":id,
+        "error":{"code":code,"message":message.into()}
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn modern_discovery_advertises_supported_revisions() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let response = handle(json!({
+            "jsonrpc":"2.0","id":1,"method":"server/discover",
+            "params":{"_meta":{"io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION}}
+        }), &registry, &terminals).await.unwrap();
+        assert_eq!(response["result"]["protocolVersions"][0], MODERN_PROTOCOL_VERSION);
+    }
+
+    #[tokio::test]
+    async fn legacy_initialize_returns_handshake_capabilities() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let response = handle(json!({
+            "jsonrpc":"2.0","id":"init","method":"initialize",
+            "params":{"protocolVersion":LEGACY_PROTOCOL_VERSION}
+        }), &registry, &terminals).await.unwrap();
+        assert_eq!(response["result"]["protocolVersion"], LEGACY_PROTOCOL_VERSION);
+        assert!(response["result"]["capabilities"]["tools"].is_object());
+    }
+
+    #[tokio::test]
+    async fn notifications_do_not_receive_responses() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let response = handle(json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &registry, &terminals).await;
+        assert!(response.is_none());
+    }
+}
