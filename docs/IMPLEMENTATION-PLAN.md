@@ -53,6 +53,10 @@ The provisional executable name is mhd-mcp. Implement lifecycle, status, logs, c
 
 Local desktop application with Overview, Cloudflare, Desktop, Firefox, Terminal, MCP Tools, Connections, Logs/Activity and Settings. Tray menu: Open Dashboard, Pause/Resume, Restart, View Logs and Quit. Hiding or closing the window must not unexpectedly stop the daemon.
 
+## Current implementation progress
+
+Milestone 1 has started on `main`. The initial Rust workspace, shared Core modules, configuration, JSON-lines Unix-socket IPC, daemon foundation, structured logging, initial Tool Registry and Clap CLI have been committed. Build and runtime verification are pending because the connected Arch development device is currently offline. No engine, relay, MCP endpoint, Firefox integration or dashboard is claimed as complete.
+
 ## Execution sequence
 
 1. Rust workspace, shared Core, daemon, configuration, IPC, logging and Tool Registry.
