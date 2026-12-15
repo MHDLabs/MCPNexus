@@ -11,6 +11,7 @@ pub async fn handle(
     message: Value,
     registry: &ToolRegistry,
     terminals: &TerminalManager,
+    firefox: &crate::firefox::FirefoxManager,
 ) -> Option<Value> {
     let id = message.get("id").cloned();
     let method = message.get("method").and_then(Value::as_str);
@@ -127,7 +128,7 @@ async fn call_tool(
         return Ok(tool_error(format!("tool is not available: {name}")));
     }
 
-    match engines::execute(name, arguments, terminals).await {
+    match engines::execute(name, arguments, terminals, firefox).await {
         Ok(result) => {
             if let Some(data) = result.get("data_base64").and_then(Value::as_str) {
                 let mime = result
@@ -221,10 +222,12 @@ mod tests {
         let mut registry = ToolRegistry::new(&[]);
         registry.mark_unavailable("desktop_click", "ydotool socket is missing");
         let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
         let response = handle(
             json!({"jsonrpc":"2.0","id":9,"method":"tools/list"}),
             &registry,
             &terminals,
+            &firefox,
         )
         .await
         .unwrap();
