@@ -142,6 +142,66 @@ impl ToolRegistry {
                 "terminal",
                 json!({"type":"object","properties":{"session_id":{"type":"string"}},"required":["session_id"],"additionalProperties":false}),
             ),
+            (
+                "desktop_capabilities",
+                "Detect the active Sway session and available Wayland helpers.",
+                "desktop",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "desktop_screenshot",
+                "Capture the current desktop as a PNG image.",
+                "desktop",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "desktop_windows_list",
+                "List windows exposed by the Sway IPC tree.",
+                "desktop",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "desktop_window_info",
+                "Inspect a Sway window/container by ID.",
+                "desktop",
+                json!({"type":"object","properties":{"id":{"type":"integer","minimum":1}},"required":["id"],"additionalProperties":false}),
+            ),
+            (
+                "desktop_window_focus",
+                "Focus a Sway window by container ID.",
+                "desktop",
+                json!({"type":"object","properties":{"id":{"type":"integer","minimum":1}},"required":["id"],"additionalProperties":false}),
+            ),
+            (
+                "desktop_window_resize",
+                "Resize a Sway window by container ID.",
+                "desktop",
+                json!({"type":"object","properties":{"id":{"type":"integer","minimum":1},"width":{"type":"integer","minimum":1,"maximum":16384},"height":{"type":"integer","minimum":1,"maximum":16384}},"required":["id","width","height"],"additionalProperties":false}),
+            ),
+            (
+                "desktop_pointer_move",
+                "Move the pointer using the installed ydotool helper.",
+                "desktop",
+                json!({"type":"object","properties":{"x":{"type":"integer"},"y":{"type":"integer"}},"required":["x","y"],"additionalProperties":false}),
+            ),
+            (
+                "desktop_click",
+                "Click the left, right or middle mouse button.",
+                "desktop",
+                json!({"type":"object","properties":{"button":{"type":"string","enum":["left","right","middle"]},"count":{"type":"integer","minimum":1,"maximum":2}},"additionalProperties":false}),
+            ),
+            (
+                "desktop_type_text",
+                "Type text through the installed wtype helper.",
+                "desktop",
+                json!({"type":"object","properties":{"text":{"type":"string","maxLength":16384}},"required":["text"],"additionalProperties":false}),
+            ),
+            (
+                "desktop_hotkey",
+                "Send a key with optional ctrl, alt, shift or logo modifiers.",
+                "desktop",
+                json!({"type":"object","properties":{"key":{"type":"string"},"modifiers":{"type":"array","items":{"type":"string","enum":["ctrl","alt","shift","logo"]}}},"required":["key"],"additionalProperties":false}),
+            ),
         ];
 
         let tools = candidates
