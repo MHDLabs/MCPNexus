@@ -6,6 +6,7 @@ pub mod ipc;
 pub mod logging;
 pub mod mcp;
 pub mod registry;
+pub mod relay;
 pub mod sway;
 
 pub use config::{AppConfig, AppPaths};
