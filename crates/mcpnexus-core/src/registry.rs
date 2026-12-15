@@ -208,6 +208,54 @@ impl ToolRegistry {
                 "desktop",
                 json!({"type":"object","properties":{"key":{"type":"string"},"modifiers":{"type":"array","items":{"type":"string","enum":["ctrl","alt","shift","logo"]}}},"required":["key"],"additionalProperties":false}),
             ),
+            (
+                "firefox_status",
+                "Report Firefox Native Messaging host and extension status.",
+                "firefox",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "firefox_tabs_list",
+                "List tabs in the connected Firefox profile.",
+                "firefox",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "firefox_tab_activate",
+                "Activate a Firefox tab by tab ID.",
+                "firefox",
+                json!({"type":"object","properties":{"tab_id":{"type":"integer","minimum":1}},"required":["tab_id"],"additionalProperties":false}),
+            ),
+            (
+                "firefox_tab_navigate",
+                "Navigate a Firefox tab to an HTTP or HTTPS URL.",
+                "firefox",
+                json!({"type":"object","properties":{"tab_id":{"type":"integer","minimum":1},"url":{"type":"string","format":"uri"}},"required":["tab_id","url"],"additionalProperties":false}),
+            ),
+            (
+                "firefox_tab_close",
+                "Close a Firefox tab by tab ID.",
+                "firefox",
+                json!({"type":"object","properties":{"tab_id":{"type":"integer","minimum":1}},"required":["tab_id"],"additionalProperties":false}),
+            ),
+            (
+                "firefox_page_read",
+                "Read the visible text and metadata of a Firefox tab.",
+                "firefox",
+                json!({"type":"object","properties":{"tab_id":{"type":"integer","minimum":1}},"required":["tab_id"],"additionalProperties":false}),
+            ),
+            (
+                "firefox_element_click",
+                "Click a page element by CSS selector or exact visible text.",
+                "firefox",
+                json!({"type":"object","properties":{"tab_id":{"type":"integer","minimum":1},"selector":{"type":"string"},"text":{"type":"string"}},"required":["tab_id"],"additionalProperties":false}),
+            ),
+            (
+                "firefox_form_fill",
+                "Fill a page input or textarea selected by CSS selector.",
+                "firefox",
+                json!({"type":"object","properties":{"tab_id":{"type":"integer","minimum":1},"selector":{"type":"string"},"value":{"type":"string"}},"required":["tab_id","selector","value"],"additionalProperties":false}),
+            ),
         ];
 
         let tools = candidates
@@ -275,6 +323,20 @@ impl ToolRegistry {
                 );
             }
         }
+        for name in [
+            "firefox_tabs_list",
+            "firefox_tab_activate",
+            "firefox_tab_navigate",
+            "firefox_tab_close",
+            "firefox_page_read",
+            "firefox_element_click",
+            "firefox_form_fill",
+        ] {
+            registry.mark_unavailable(
+                name,
+                "Firefox Native Messaging extension is not connected",
+            );
+        }
         for name in disabled {
             if let Some(tool) = registry.tools.get_mut(name) {
                 tool.state = ToolState::Disabled;
@@ -285,8 +347,19 @@ impl ToolRegistry {
 
     pub fn mark_unavailable(&mut self, name: &str, reason: impl Into<String>) {
         if let Some(tool) = self.tools.get_mut(name) {
-            tool.state = ToolState::Unavailable;
             tool.reason = Some(reason.into());
+            if tool.state != ToolState::Disabled {
+                tool.state = ToolState::Unavailable;
+            }
+        }
+    }
+
+    pub fn mark_available(&mut self, name: &str) {
+        if let Some(tool) = self.tools.get_mut(name) {
+            tool.reason = None;
+            if tool.state != ToolState::Disabled {
+                tool.state = ToolState::Available;
+            }
         }
     }
 
