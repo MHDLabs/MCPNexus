@@ -30,14 +30,14 @@ pub async fn handle(
     let modern_version = params
         .pointer("/_meta/io.modelcontextprotocol~1protocolVersion")
         .and_then(Value::as_str);
-    if let Some(version) = modern_version {
-        if version != MODERN_PROTOCOL_VERSION {
-            return Some(rpc_error(
-                id,
-                -32602,
-                format!("unsupported modern protocol version: {version}"),
-            ));
-        }
+    if let Some(version) = modern_version
+        && version != MODERN_PROTOCOL_VERSION
+    {
+        return Some(rpc_error(
+            id,
+            -32602,
+            format!("unsupported modern protocol version: {version}"),
+        ));
     }
     let modern = modern_version == Some(MODERN_PROTOCOL_VERSION);
     let result = match method {
