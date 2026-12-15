@@ -127,4 +127,13 @@ mod tests {
         assert_eq!(loaded.log_level, "info");
         assert_eq!(loaded.request_timeout_seconds, 30);
     }
+
+    #[test]
+    fn config_display_masks_relay_secret() {
+        let mut config = AppConfig::default();
+        config.cloudflare.auth_token = Some("private-relay-token".into());
+        let shown = config.masked_toml().unwrap();
+        assert!(!shown.contains("private-relay-token"));
+        assert!(shown.contains("********"));
+    }
 }
