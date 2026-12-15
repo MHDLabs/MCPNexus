@@ -233,7 +233,9 @@ fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<()
         if schema.get("format").and_then(Value::as_str) == Some("uri")
             && !(text.starts_with("https://") || text.starts_with("http://"))
         {
-            return Err(format!("invalid arguments at {path}: expected an HTTP or HTTPS URI"));
+            return Err(format!(
+                "invalid arguments at {path}: expected an HTTP or HTTPS URI"
+            ));
         }
     }
 
@@ -241,12 +243,16 @@ fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<()
         if let Some(minimum) = schema.get("minimum").and_then(Value::as_f64)
             && number < minimum
         {
-            return Err(format!("invalid arguments at {path}: number is below {minimum}"));
+            return Err(format!(
+                "invalid arguments at {path}: number is below {minimum}"
+            ));
         }
         if let Some(maximum) = schema.get("maximum").and_then(Value::as_f64)
             && number > maximum
         {
-            return Err(format!("invalid arguments at {path}: number exceeds {maximum}"));
+            return Err(format!(
+                "invalid arguments at {path}: number exceeds {maximum}"
+            ));
         }
     }
     Ok(())
@@ -279,11 +285,36 @@ mod tests {
             "required":["tab_id","url"],
             "additionalProperties":false
         });
-        assert!(validate_tool_arguments(&schema, &json!({"tab_id":1,"url":"https://example.com"})).is_ok());
-        assert!(validate_tool_arguments(&schema, &json!({"url":"https://example.com"})).unwrap_err().contains("missing required"));
-        assert!(validate_tool_arguments(&schema, &json!({"tab_id":0,"url":"https://example.com"})).unwrap_err().contains("below"));
-        assert!(validate_tool_arguments(&schema, &json!({"tab_id":1,"url":"file:///etc/passwd"})).unwrap_err().contains("HTTP or HTTPS"));
-        assert!(validate_tool_arguments(&schema, &json!({"tab_id":1,"url":"https://example.com","extra":true})).unwrap_err().contains("unknown property"));
+        let valid = json!({"tab_id":1,"url":"https://example.com"});
+        assert!(validate_tool_arguments(&schema, &valid).is_ok());
+
+        let missing = json!({"url":"https://example.com"});
+        assert!(
+            validate_tool_arguments(&schema, &missing)
+                .unwrap_err()
+                .contains("missing required")
+        );
+
+        let too_small = json!({"tab_id":0,"url":"https://example.com"});
+        assert!(
+            validate_tool_arguments(&schema, &too_small)
+                .unwrap_err()
+                .contains("below")
+        );
+
+        let invalid_uri = json!({"tab_id":1,"url":"file:///etc/passwd"});
+        assert!(
+            validate_tool_arguments(&schema, &invalid_uri)
+                .unwrap_err()
+                .contains("HTTP or HTTPS")
+        );
+
+        let unknown = json!({"tab_id":1,"url":"https://example.com","extra":true});
+        assert!(
+            validate_tool_arguments(&schema, &unknown)
+                .unwrap_err()
+                .contains("unknown property")
+        );
     }
 
     #[test]
