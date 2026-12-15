@@ -18,7 +18,7 @@ pub async fn handle(
     if message.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
         return id.map(|id| rpc_error(id, -32600, "jsonrpc must be 2.0"));
     }
-    let Some(method) = method else {
+    let Some(method) = method.filter(|method| !method.is_empty()) else {
         return id.map(|id| rpc_error(id, -32600, "invalid JSON-RPC request"));
     };
 
@@ -27,7 +27,14 @@ pub async fn handle(
         return None;
     };
 
+    if !id.is_string() && !id.is_number() {
+        return Some(rpc_error(id, -32600, "JSON-RPC id must be a string or number"));
+    }
+
     let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
+    if !params.is_object() {
+        return Some(rpc_error(id, -32602, "MCP params must be an object"));
+    }
     let modern_version = params
         .pointer("/_meta/io.modelcontextprotocol~1protocolVersion")
         .and_then(Value::as_str);
@@ -516,6 +523,32 @@ mod tests {
     async fn legacy_initialize_rejects_missing_client_metadata() {
         let response = initialize(&json!({"protocolVersion":LEGACY_PROTOCOL_VERSION}));
         assert!(response.unwrap_err().1.contains("client capabilities"));
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_request_ids_and_non_object_params() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
+        let invalid_id = handle(
+            json!({"jsonrpc":"2.0","id":null,"method":"tools/list"}),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
+        assert_eq!(invalid_id["error"]["code"], -32600);
+
+        let invalid_params = handle(
+            json!({"jsonrpc":"2.0","id":5,"method":"tools/list","params":[]}),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
+        assert_eq!(invalid_params["error"]["code"], -32602);
     }
 
     #[tokio::test]
