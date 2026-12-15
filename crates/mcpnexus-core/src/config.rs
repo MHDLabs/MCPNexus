@@ -52,6 +52,29 @@ impl AppPaths {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SecurityMode {
+    #[default]
+    Restricted,
+    Trusted,
+}
+
+impl SecurityMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Restricted => "restricted",
+            Self::Trusted => "trusted",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SecurityConfig {
+    pub mode: SecurityMode,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -59,6 +82,7 @@ pub struct AppConfig {
     pub request_timeout_seconds: u64,
     pub disabled_tools: Vec<String>,
     pub cloudflare: CloudflareConfig,
+    pub security: SecurityConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -88,6 +112,7 @@ impl Default for AppConfig {
             request_timeout_seconds: 30,
             disabled_tools: Vec::new(),
             cloudflare: CloudflareConfig::default(),
+            security: SecurityConfig::default(),
         }
     }
 }
@@ -185,6 +210,19 @@ mod tests {
                 & 0o777,
             0o600
         );
+    }
+
+    #[test]
+    fn old_configs_default_to_restricted_remote_control() {
+        let config: AppConfig = toml::from_str(
+            r#"
+                log_level = "info"
+                request_timeout_seconds = 30
+                disabled_tools = []
+            "#,
+        )
+        .unwrap();
+        assert_eq!(config.security.mode, SecurityMode::Restricted);
     }
 
     #[test]
