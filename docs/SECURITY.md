@@ -48,4 +48,6 @@ MCPNexus defaults to **restricted** mode, including when loading an older config
 
 A local user can explicitly enable **trusted** mode with `mhd-mcp security trust` (requires typing `TRUST`) or from the dashboard Settings page. `mhd-mcp security restrict` immediately returns the daemon to restricted mode. The policy is stored in the private user configuration and can be changed through local IPC; remote MCP clients cannot change the policy.
 
+Restricted mode is a mutation guard, not a confidentiality boundary: read-only tools can still expose files readable by the local user, process metadata, browser tab URLs and page text, and accessibility text. Do not connect untrusted clients even while restricted.
+
 Trusted mode is a broad trust decision, not a per-tool approval system. Every authenticated remote client holding the relay credential can invoke enabled mutating tools as the logged-in user. Use a unique credential, connect only clients you trust, and rotate the Worker secret if exposure is suspected. Per-client identity, per-tool consent, approval prompts and audit-grade authorization remain future hardening work.
