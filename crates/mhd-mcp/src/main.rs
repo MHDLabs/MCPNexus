@@ -47,6 +47,8 @@ enum Commands {
         command: ConfigCommands,
     },
     Dashboard,
+    /// Native Messaging host entry point launched by Firefox.
+    NativeHost,
 }
 #[derive(Subcommand)]
 enum CloudflareCommands {
@@ -143,6 +145,7 @@ async fn main() -> Result<()> {
             }
             ConfigCommands::Edit => edit_config(&paths)?,
         },
+        Commands::NativeHost => native_host(&paths).await?,
         Commands::Dashboard => {
             Command::new("mcpnexus-dashboard")
                 .stdin(Stdio::null())
@@ -479,4 +482,100 @@ async fn mcp_clients(paths: &AppPaths) -> Result<()> {
     });
     println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(())
+}
+
+
+async fn native_host(paths: &AppPaths) -> Result<()> {
+    let stream = tokio::time::timeout(
+        Duration::from_secs(5),
+        UnixStream::connect(&paths.firefox_socket_file),
+    )
+    .await
+    .context("timed out connecting to the MCPNexus daemon")?
+    .context("MCPNexus daemon is not running")?;
+    let (read, mut write) = stream.into_split();
+    write.write_all(b"{\\"type\\":\\"host_connected\\"}\\n").await?;
+
+    let mut socket_reader = BufReader::new(read);
+    let mut handshake = String::new();
+    let handshake_bytes = tokio::time::timeout(
+        Duration::from_secs(5),
+        socket_reader.read_line(&mut handshake),
+    )
+    .await
+    .context("timed out waiting for daemon handshake")??;
+    if handshake_bytes == 0 {
+        bail!("daemon closed the Firefox bridge during handshake");
+    }
+    let handshake: Value = serde_json::from_str(&handshake)?;
+    if handshake["type"] != "daemon_connected" {
+        bail!("daemon rejected the Firefox Native Messaging host");
+    }
+
+    let mut stdin = BufReader::new(tokio::io::stdin());
+    let mut stdout = tokio::io::stdout();
+    let mut socket_line = String::new();
+    loop {
+        tokio::select! {
+            incoming = read_native_message(&mut stdin) => match incoming {
+                Ok(Some(payload)) => {
+                    let mut line = serde_json::to_vec(&payload)?;
+                    line.push(b'\\n');
+                    write.write_all(&line).await?;
+                }
+                Ok(None) => break,
+                Err(error) => return Err(error.into()),
+            },
+            incoming = socket_reader.read_line(&mut socket_line) => {
+                let count = incoming?;
+                if count == 0 {
+                    break;
+                }
+                let frame: Value = serde_json::from_str(&socket_line)?;
+                if frame["type"] == "request" {
+                    write_native_message(&mut stdout, &frame).await?;
+                } else if frame["type"] == "shutdown" {
+                    break;
+                }
+                socket_line.clear();
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn read_native_message<R>(reader: &mut R) -> io::Result<Option<Value>>
+where
+    R: AsyncRead + Unpin,
+{
+    let mut length = [0_u8; 4];
+    if let Err(error) = reader.read_exact(&mut length).await {
+        if error.kind() == io::ErrorKind::UnexpectedEof {
+            return Ok(None);
+        }
+        return Err(error);
+    }
+    let length = u32::from_le_bytes(length) as usize;
+    if length == 0 || length > 1_048_576 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Native Messaging frame size is invalid",
+        ));
+    }
+    let mut bytes = vec![0; length];
+    reader.read_exact(&mut bytes).await?;
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(io::Error::other)
+}
+
+async fn write_native_message<W>(writer: &mut W, value: &Value) -> io::Result<()>
+where
+    W: AsyncWrite + Unpin,
+{
+    let bytes = serde_json::to_vec(value).map_err(io::Error::other)?;
+    let length = u32::try_from(bytes.len())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Native Messaging frame too large"))?;
+    writer.write_all(&length.to_le_bytes()).await?;
+    writer.write_all(&bytes).await
 }
