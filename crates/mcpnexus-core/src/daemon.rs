@@ -325,7 +325,10 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                 let mut config = runtime.config.lock().await;
                 config.security.mode = mode;
                 if let Err(error) = config.save(&runtime.paths) {
-                    return IpcResponse::failure(id, format!("failed to save security mode: {error}"));
+                    return IpcResponse::failure(
+                        id,
+                        format!("failed to save security mode: {error}"),
+                    );
                 }
                 config.clone()
             };

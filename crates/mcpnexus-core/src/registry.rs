@@ -454,8 +454,7 @@ impl ToolRegistry {
     }
 
     pub fn mark_available(&mut self, name: &str) {
-        if self.security_mode == SecurityMode::Restricted
-            && RESTRICTED_REMOTE_TOOLS.contains(&name)
+        if self.security_mode == SecurityMode::Restricted && RESTRICTED_REMOTE_TOOLS.contains(&name)
         {
             self.mark_unavailable(
                 name,
@@ -521,10 +520,7 @@ mod tests {
     fn restricted_mode_blocks_mutating_tools() {
         let mut registry = ToolRegistry::new(&[]);
         registry.security_mode = SecurityMode::Restricted;
-        registry.mark_unavailable(
-            "desktop_click",
-            "remote control is restricted",
-        );
+        registry.mark_unavailable("desktop_click", "remote control is restricted");
         registry.mark_available("desktop_click");
         assert_eq!(
             registry.get("desktop_click").unwrap().state,
