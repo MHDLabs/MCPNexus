@@ -1,5 +1,5 @@
 use mcpnexus_core::{AppConfig, AppPaths, IpcAction, IpcResponse, request};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::process::Stdio;
 use tauri::{
     Emitter, Manager, WindowEvent,
