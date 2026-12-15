@@ -136,7 +136,10 @@ fn cloudflare_configure(endpoint: String) -> Result<String, String> {
         config.cloudflare.client_token = Some(uuid::Uuid::new_v4().simple().to_string());
     }
     config.save(&paths).map_err(|error| error.to_string())?;
-    Ok("Cloudflare endpoint saved; separate daemon relay and MCP client credentials are ready.".into())
+    Ok(
+        "Cloudflare endpoint saved; separate daemon relay and MCP client credentials are ready."
+            .into(),
+    )
 }
 
 #[tauri::command]

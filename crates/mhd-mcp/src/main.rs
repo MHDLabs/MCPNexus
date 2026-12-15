@@ -382,9 +382,13 @@ fn cloudflare_client_token(paths: &AppPaths) -> Result<()> {
         .client_token
         .as_deref()
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before requesting the client token"))?;
+        .ok_or_else(|| {
+            anyhow::anyhow!("run mhd-mcp cloudflare setup before requesting the client token")
+        })?;
     println!("{token}");
-    eprintln!("Use this only as the Bearer token for trusted MCP clients. Never use or share the daemon relay token.");
+    eprintln!(
+        "Use this only as the Bearer token for trusted MCP clients. Never use or share the daemon relay token."
+    );
     Ok(())
 }
 
