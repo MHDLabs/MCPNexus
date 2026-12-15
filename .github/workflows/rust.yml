@@ -78,15 +78,13 @@ jobs:
         run: cargo test --workspace --locked
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Build release binaries
-        run: cargo build --release --workspace --locked
       - name: Build and validate the Arch package
         run: |
           sed -i "s/#tag=v\${pkgver}/#commit=${GITHUB_SHA}/" packaging/arch/PKGBUILD
           useradd --create-home builder
           mkdir -p dist
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- env PKGDEST="$GITHUB_WORKSPACE/dist" makepkg --nodeps --noconfirm --cleanbuild
+          runuser -u builder -- env PKGDEST="$GITHUB_WORKSPACE/dist" CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" makepkg --nodeps --noconfirm --cleanbuild
       - name: Prepare release artifacts
         run: |
           mkdir -p dist
