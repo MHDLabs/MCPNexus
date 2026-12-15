@@ -204,6 +204,50 @@ test("modern MCP rejects mismatched method and name metadata", async () => {
   assert.equal(response.status, 400);
 });
 
+test("modern MCP rejects a mismatched Mcp-Method header", async () => {
+  const payload = {
+    jsonrpc: "2.0",
+    id: "method-mismatch",
+    method: "server/discover",
+    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+  };
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/list",
+    },
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(response.status, 400);
+});
+
+test("modern MCP rejects a missing Mcp-Name for tools/call", async () => {
+  const payload = {
+    jsonrpc: "2.0",
+    id: "missing-name",
+    method: "tools/call",
+    params: {
+      name: "files_read",
+      arguments: {},
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    },
+  };
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/call",
+    },
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(response.status, 400);
+});
+
 test("modern MCP decodes Base64 sentinel values in Mcp-Name", async () => {
   const name = "fíles_read";
   const encoded = "=?base64?" + Buffer.from(name, "utf8").toString("base64") + "?=";
