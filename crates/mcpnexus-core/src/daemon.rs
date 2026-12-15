@@ -46,8 +46,9 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
 
     let listener = UnixListener::bind(&paths.socket_file)?;
     let (shutdown, _) = watch::channel(false);
+    let registry = Arc::new(Mutex::new(ToolRegistry::detect(&config.disabled_tools).await));
     let runtime = Arc::new(Runtime {
-        registry: Arc::new(Mutex::new(ToolRegistry::new(&config.disabled_tools))),
+        registry,
         terminals: crate::engines::TerminalManager::default(),
         relay_state: Arc::new(RwLock::new("not_configured".into())),
         config: Mutex::new(config),
