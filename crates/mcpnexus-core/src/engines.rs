@@ -214,6 +214,7 @@ pub async fn execute(
     name: &str,
     args: Value,
     terminals: &TerminalManager,
+    firefox: &crate::firefox::FirefoxManager,
 ) -> Result<Value, String> {
     match name {
         "system_info" => system_info().await,
@@ -246,6 +247,14 @@ pub async fn execute(
         "desktop_scroll" => crate::sway::scroll(&args).await,
         "desktop_type_text" => crate::sway::type_text(&args).await,
         "desktop_hotkey" => crate::sway::hotkey(&args).await,
+        "firefox_status" => Ok(firefox.status().await),
+        "firefox_tabs_list" => firefox.request("tabs.list", args).await,
+        "firefox_tab_activate" => firefox.request("tabs.activate", args).await,
+        "firefox_tab_navigate" => firefox.request("tabs.navigate", args).await,
+        "firefox_tab_close" => firefox.request("tabs.close", args).await,
+        "firefox_page_read" => firefox.request("page.read", args).await,
+        "firefox_element_click" => firefox.request("element.click", args).await,
+        "firefox_form_fill" => firefox.request("form.fill", args).await,
         _ => Err(format!("tool has no execution handler: {name}")),
     }
 }
