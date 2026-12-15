@@ -1,172 +1,88 @@
 # MCPNexus — MCP Tool Catalogue
 
-## Purpose
+## Source of truth
 
-This document defines the initial candidate tool surface that MCPNexus intends to expose to remote MCP clients. These names are a planning baseline, not implemented tools. Exact input JSON Schemas, result schemas, error codes and compatibility behavior must be finalized during implementation and then kept stable.
+The Rust Tool Registry in `crates/mcpnexus-core/src/registry.rs` is authoritative. The CLI, dashboard and MCP discovery all read the same registry. This document describes the tools currently registered in the code, not a future wishlist.
 
-The Rust Tool Registry is the source of truth. The dashboard and CLI must inspect the same registry rather than maintain their own tool lists.
+Tools may be in one of three states:
 
-## Naming conventions
+- **Available:** executable and included in `tools/list`.
+- **Disabled:** explicitly disabled in local configuration.
+- **Unavailable:** registered, but a required platform capability or helper is missing.
 
-- Use clear, stable, lowercase tool names with category prefixes.
-- Keep desktop-coordinate actions separate from Firefox DOM actions.
-- Keep local administration commands out of the remote MCP tool surface.
-- Return a structured unavailable error when a tool's required engine or platform capability is missing.
-- Do not advertise a tool as available solely because it has been registered.
+Disabled and unavailable tools are omitted from MCP discovery. The daemon detects Sway IPC, Wayland, grim, wtype, ydotool and the ydotool daemon socket at startup. Scroll is separately gated on the installed ydotool exposing `mousemove --wheel`. Restart the daemon after changing desktop-session environment variables or helper availability.
 
-## 1. Desktop and screen
+## System
 
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| desktop_screenshot | Capture the active desktop or selected output | Image content plus capture metadata |
-| desktop_click, desktop_scroll | Click at a screen coordinate | Operation status and target coordinates |
-| desktop_double_click | Double-click at a screen coordinate | Operation status |
-| desktop_move_mouse | Move the pointer to a coordinate | Operation status |
-| desktop_scroll | Scroll at a coordinate or current pointer position | Operation status |
+| Tool | Purpose |
+| --- | --- |
+| `system_info` | Read OS and host information. |
+| `system_resource_usage` | Read CPU, memory and load metrics. |
+| `system_list_services` | List visible user and system services. |
+| `system_service_action` | Start, stop or restart a systemd service in user or system scope. |
 
-Desktop input and screen capture are separate capabilities. The screenshot tool depends on the active screen-capture path; pointer actions depend on a supported input backend.
+System-scope service actions may fail when the current user lacks permission. Invalid scope values are rejected.
 
-## 2. Keyboard
+## Filesystem
 
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| keyboard_type_text | Type text into the currently focused application | Operation status |
-| keyboard_press_key | Press a named key | Operation status |
-| keyboard_hotkey | Press a key combination | Operation status |
+| Tool | Purpose |
+| --- | --- |
+| `files_list` | List entries in a local directory. |
+| `files_read` | Read a UTF-8 text file, capped at 1 MiB. |
+| `files_write` | Create or replace a UTF-8 text file, capped at 1 MiB. |
+| `files_search` | Search file and directory names under a root path. |
+| `files_delete` | Delete a file or symbolic link; directories are not removed. |
 
-Key naming and supported combinations must be documented and tested on the initial Wayland target.
+These tools run with the logged-in user's permissions and are not restricted to a dedicated workspace root. Review [Security](SECURITY.md) before exposing them to a remote client.
 
-## 3. Windows
+## Processes
 
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| window_list | List available windows/containers | Structured window list |
-| window_get_info | Read metadata for a selected window | Window metadata |
-| window_focus | Focus a selected window | Operation status |
-| window_resize | Resize a selected window where supported | Updated geometry or capability error |
+| Tool | Purpose |
+| --- | --- |
+| `process_list` | List visible Linux processes. |
+| `process_get_info` | Inspect a process by PID. |
+| `process_kill` | Request graceful SIGTERM for a process. |
 
-Window identifiers should be treated as runtime identifiers, not permanent IDs across restarts.
+The kill operation rejects PID 1, the MCPNexus process and values outside the Linux `pid_t` range.
 
-## 4. Accessibility
+## Terminal
 
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| accessibility_get_tree | Read the available UI accessibility tree | Structured tree |
-| accessibility_find_element | Find elements by supported accessible properties | Matching elements |
-| accessibility_click_element | Invoke a supported accessible action | Operation status |
-| accessibility_input_text | Set or type text into a supported accessible control | Operation status |
+| Tool | Purpose |
+| --- | --- |
+| `terminal_execute_command` | Execute one program without invoking a shell and return bounded output. |
+| `terminal_start` | Start a managed interactive local command session. |
+| `terminal_read` | Read and drain buffered session output. |
+| `terminal_send_input` | Send text to a running session. |
+| `terminal_stop` | Request graceful termination of a session. |
+| `terminal_list` | List managed terminal sessions. |
+| `terminal_close` | Close and remove a managed session. |
 
-Accessibility support is application-dependent. A missing or incomplete AT-SPI tree must not be silently represented as a complete view of the desktop.
+Terminal commands run as the local user. They are not sandboxed. Session output is bounded.
 
-## 5. Firefox
+## Desktop / Sway / Wayland
 
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| firefox_list_tabs | List open Firefox tabs | Structured tab list |
-| firefox_switch_tab | Activate a tab | Active tab metadata |
-| firefox_navigate | Navigate a selected tab to a URL | Navigation status |
-| firefox_read_page | Read page title, URL and available content | Structured page information/text |
-| firefox_click_element | Locate and click a page element | Operation status and element details |
-| firefox_fill_form | Fill supported form controls | Per-field result |
+| Tool | Purpose | Capability requirement |
+| --- | --- | --- |
+| `desktop_capabilities` | Report detected compositor and helper capabilities. | Always registered; reports missing dependencies. |
+| `desktop_screenshot` | Capture the current desktop as PNG. | Wayland display and `grim`. |
+| `desktop_windows_list` | List windows from the Sway IPC tree. | Active Sway IPC socket. |
+| `desktop_window_info` | Inspect a Sway container by ID. | Active Sway IPC socket. |
+| `desktop_window_focus` | Focus a Sway container. | Active Sway IPC socket. |
+| `desktop_window_resize` | Resize a Sway container. | Active Sway IPC socket. |
+| `desktop_pointer_move` | Move the pointer to a coordinate. | Wayland, `ydotool` and its daemon socket. |
+| `desktop_click` | Click left, right or middle at the current pointer position. | Wayland, `ydotool` and its daemon socket. |
+| `desktop_scroll` | Scroll vertically and optionally horizontally at the current pointer position. | ydotool wheel support and its daemon socket. |
+| `desktop_type_text` | Type text into the focused application. | Wayland and `wtype`. |
+| `desktop_hotkey` | Send a key with ctrl, alt, shift or logo modifiers. | Wayland and `wtype`. |
 
-These tools operate through the MCPNexus Firefox WebExtension and Native Messaging host. They target the user's real Firefox session, not a separate bundled browser.
+Coordinates and scroll deltas are range-checked. The current implementation does not yet expose AT-SPI semantic element discovery or element-level interaction.
 
-Browser screenshot, download management and upload-related operations are candidates for a later expansion.
+## Not implemented yet
 
-## 6. Filesystem
+The following planned engines are not registered as available tools yet:
 
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| files_list | List entries in a directory | Structured file list |
-| files_read | Read a supported text file | File content and metadata |
-| files_write | Create or replace text file content | Write status and metadata |
-| files_search | Search filenames and optionally content | Matching paths and excerpts |
-| files_delete | Delete a selected file | Deletion status |
+- Firefox WebExtension and Native Messaging: tabs, navigation, page text, DOM actions and forms.
+- AT-SPI2 accessibility tree and semantic interaction.
+- Named persistent MCP client sessions. The current Streamable HTTP endpoint is stateless and reports relay health/in-flight requests only.
 
-Exact path handling, encoding behavior, file-size limits and binary-file support must be defined in the implementation. The initial text-file operations should have predictable and documented limits.
-
-## 7. Terminal
-
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| terminal_execute_command | Execute a command and wait for completion | Exit code, stdout, stderr and duration |
-| terminal_start | Start a managed long-running terminal process | Session identifier and process state |
-| terminal_read | Read buffered output from a managed session | Output chunk and session state |
-| terminal_send_input | Send input to a managed session | Write status and session state |
-
-The managed terminal session identifier is valid only for the lifetime defined by the daemon. Output buffering and command timeouts must be bounded and documented.
-
-## 8. Processes
-
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| process_list | List processes | Structured process summary |
-| process_get_info | Inspect a selected process | Process metadata |
-| process_kill | Request termination of a selected process | Operation status and final state where available |
-
-Process identifiers can be reused by the operating system. The implementation should avoid treating a PID by itself as a durable identity.
-
-## 9. System and services
-
-| Candidate tool | Purpose | Planned result |
-|---|---|---|
-| system_info | Return OS, kernel, host and hardware summary | Structured system information |
-| system_resource_usage | Return current CPU, memory, storage and uptime data | Structured metrics with sample time |
-| system_list_services | List visible systemd services | Structured service list |
-| system_service_action | Start, stop or restart a supported service | Operation status and resulting service state |
-
-Service visibility and available operations can differ between user and system services. Unsupported actions should return a capability/permission error.
-
-## 10. Tool groups and availability
-
-The dashboard should group tools by their owning engine:
-
-- Desktop
-- Keyboard
-- Windows
-- Accessibility
-- Firefox
-- Files
-- Terminal
-- Processes
-- System
-
-Each tool should expose a state such as:
-
-- Available
-- Disabled
-- Unavailable
-- Error
-
-An unavailable state should include a short reason when possible, for example: no Wayland session, unsupported compositor protocol, Firefox extension disconnected, or system service interface unavailable.
-
-## 11. Result and error expectations
-
-Depending on the tool, results may contain:
-
-- Text content.
-- Structured JSON data.
-- Image content, especially screenshots.
-- Operation status and metadata.
-- A stable tool-level error with a useful message.
-
-The implementation must distinguish invalid input, unknown tool, disabled tool, unavailable engine, timeout, disconnection and operation failure.
-
-## 12. Remote management boundary
-
-Cloudflare account provisioning, token management, Worker deployment, local configuration edits, daemon lifecycle, and local log management are local administration features exposed through the CLI and dashboard. They are not part of the initial remote MCP tool catalogue.
-
-This keeps the remote tool surface focused on computer capabilities instead of allowing an MCP client to manage the user's relay deployment.
-
-## 13. Implementation priority
-
-The first end-to-end milestone should not attempt to implement every candidate tool simultaneously. The suggested sequence is:
-
-1. System information and resource status.
-2. Basic filesystem operations.
-3. Screenshot and a small set of desktop/window tools.
-4. Firefox tab and page operations.
-5. Terminal and process operations.
-6. Remaining accessibility, service and extended desktop tools.
-
-The final MVP selection should be updated in FEATURES.md and ROADMAP.md once the first implementation spike validates the target platform.
+Do not infer that a page or capability exists because it appears in the product roadmap or dashboard navigation.
