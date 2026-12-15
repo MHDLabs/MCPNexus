@@ -10,6 +10,7 @@ pub struct AppPaths {
     pub data_dir: PathBuf,
     pub log_dir: PathBuf,
     pub socket_file: PathBuf,
+    pub firefox_socket_file: PathBuf,
 }
 
 impl AppPaths {
@@ -28,6 +29,7 @@ impl AppPaths {
             log_dir: data_dir.join("logs"),
             data_dir,
             socket_file: runtime_dir.join("mcpnexus.sock"),
+            firefox_socket_file: runtime_dir.join("firefox.sock"),
         })
     }
 
@@ -39,6 +41,10 @@ impl AppPaths {
         set_private_dir(&self.data_dir)?;
         set_private_dir(&self.log_dir)?;
         if let Some(parent) = self.socket_file.parent() {
+            fs::create_dir_all(parent)?;
+            set_private_dir(parent)?;
+        }
+        if let Some(parent) = self.firefox_socket_file.parent() {
             fs::create_dir_all(parent)?;
             set_private_dir(parent)?;
         }
@@ -137,6 +143,7 @@ mod tests {
             data_dir: dir.path().into(),
             log_dir: dir.path().join("logs"),
             socket_file: dir.path().join("mcpnexus.sock"),
+            firefox_socket_file: dir.path().join("firefox.sock"),
         };
         AppConfig::default().save(&paths).unwrap();
         let loaded = AppConfig::load(&paths).unwrap();
@@ -154,6 +161,7 @@ mod tests {
             data_dir: dir.path().join("data"),
             log_dir: dir.path().join("data/logs"),
             socket_file: dir.path().join("run/mcpnexus.sock"),
+            firefox_socket_file: dir.path().join("run/firefox.sock"),
         };
         paths.ensure().unwrap();
         AppConfig::default().save(&paths).unwrap();
