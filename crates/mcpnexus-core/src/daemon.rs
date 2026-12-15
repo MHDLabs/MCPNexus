@@ -399,7 +399,7 @@ mod tests {
         let (read, mut write) = client.into_split();
         let mut reader = BufReader::new(read);
         write
-            .write_all(b"{\\"type\\":\\"host_connected\\"}\\n")
+            .write_all(b"{\"type\":\"host_connected\"}\n")
             .await
             .unwrap();
 
@@ -414,7 +414,7 @@ mod tests {
         );
 
         write
-            .write_all(b"{\\"type\\":\\"ready\\"}\\n")
+            .write_all(b"{\"type\":\"ready\"}\n")
             .await
             .unwrap();
         tokio::time::timeout(Duration::from_secs(2), async {
@@ -449,7 +449,7 @@ mod tests {
             "payload":{"ok":true,"result":[{"id":11,"title":"MCPNexus"}]}
         });
         let mut response_line = serde_json::to_vec(&response).unwrap();
-        response_line.push(b'\\n');
+        response_line.push(b'\n');
         write.write_all(&response_line).await.unwrap();
         let result = caller.await.unwrap().unwrap();
         assert_eq!(result[0]["id"], 11);
