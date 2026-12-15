@@ -89,6 +89,18 @@ async fn daemon_restart() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn security_set_mode(mode: String) -> Result<Value, String> {
+    let mode = match mode.as_str() {
+        "restricted" => SecurityMode::Restricted,
+        "trusted" => SecurityMode::Trusted,
+        _ => return Err("mode must be restricted or trusted".into()),
+    };
+    let response = ipc(IpcAction::SecuritySetMode { mode }).await?;
+    ensure_ok(&response)?;
+    Ok(response.data.unwrap_or(Value::Null))
+}
+
+#[tauri::command]
 fn get_config() -> Result<String, String> {
     let paths = paths()?;
     AppConfig::load(&paths)
