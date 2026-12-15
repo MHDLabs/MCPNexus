@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../.test-dist/src/index.js";
+
+const token = "test-relay-secret";
+let dispatched = [];
+const relayStub = {
+  async fetch(input, init) {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(request.url);
+    if (url.pathname === "/health") {
+      return Response.json({ service: "mcpnexus-relay", local_daemon: "online", active_requests: 0 });
+    }
+    if (url.pathname === "/dispatch") {
+      dispatched.push(await request.json());
+      return Response.json({ jsonrpc: "2.0", id: 1, result: { ok: true } });
+    }
+    if (url.pathname === "/connect") return new Response("upgrade forwarded");
+    return new Response("not found", { status: 404 });
+  },
+};
+const env = {
+  MCPNEXUS_AUTH_TOKEN: token,
+  RELAY: {
+    idFromName: () => "primary",
+    get: () => relayStub,
+  },
+};
+function request(path, { method = "POST", headers = {}, body } = {}) {
+  return new Request("https://mcpnexus.test" + path, { method, headers, body });
+}
+function legacyHeaders(extra = {}) {
+  return {
+    authorization: "Bearer " + token,
+    "content-type": "application/json",
+    accept: "application/json",
+    "MCP-Protocol-Version": "2025-11-25",
+    ...extra,
+  };
+}
+
+test("health is public and forwarded to the Durable Object", async () => {
+  const response = await worker.fetch(request("/health", { method: "GET" }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).local_daemon, "online");
+});
+
+test("MCP rejects missing bearer credentials", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+  }), env);
+  assert.equal(response.status, 401);
+});
+
+test("MCP rejects non-POST methods", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    method: "GET",
+    headers: { authorization: "Bearer " + token },
+  }), env);
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "POST");
+});
+
+test("MCP validates content type and JSON-RPC envelope", async () => {
+  const wrongType = await worker.fetch(request("/mcp", {
+    headers: { authorization: "Bearer " + token, "content-type": "text/plain" },
+    body: "{}",
+  }), env);
+  assert.equal(wrongType.status, 415);
+
+  const invalid = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders(),
+    body: JSON.stringify({ jsonrpc: "1.0", id: 1, method: "initialize" }),
+  }), env);
+  assert.equal(invalid.status, 400);
+});
+
+test("legacy initialize is forwarded and returns the MCP response", async () => {
+  dispatched = [];
+  const payload = {
+    jsonrpc: "2.0",
+    id: "init-1",
+    method: "initialize",
+    params: { protocolVersion: "2025-11-25" },
+  };
+  const response = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders(),
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).result.ok, true);
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].method, "initialize");
+});
+
+test("legacy notifications return HTTP 202 without an RPC response", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders(),
+    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+  }), env);
+  assert.equal(response.status, 202);
+});
+
+test("modern routing headers must match the JSON-RPC method", async () => {
+  const payload = {
+    jsonrpc: "2.0",
+    id: "discover-1",
+    method: "server/discover",
+    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+  };
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      accept: "application/json",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/list",
+    },
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(response.status, 400);
+});

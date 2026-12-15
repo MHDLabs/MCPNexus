@@ -3,3 +3,5 @@
 *.log
 *.sock
 .DS_Store
+
+/cloudflare/.test-dist/

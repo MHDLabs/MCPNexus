@@ -45,6 +45,9 @@ jobs:
       - name: Type-check Worker
         working-directory: cloudflare
         run: npm run typecheck
+      - name: Run Worker tests
+        working-directory: cloudflare
+        run: npm test
 
   arch-linux:
     name: Arch Linux build and test
