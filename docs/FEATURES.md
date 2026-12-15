@@ -136,7 +136,7 @@ The Tool Registry is the source of truth for MCP discovery, invocation and dashb
 
 ## 13. Implementation snapshot
 
-The current Registry includes implemented Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. These handlers pass CI tests, but live behavior on the target Arch/SwayFX desktop has not yet been verified. Desktop control, AT-SPI, Firefox, MCP, Cloudflare and Tauri capabilities remain pending.
+The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling and AT-SPI are not implemented. CI passes on Ubuntu; the target Arch/SwayFX runtime and helper permissions remain unverified. Firefox, MCP, Cloudflare and Tauri remain pending.
 
 ## 14. Approved MVP delivery order
 
