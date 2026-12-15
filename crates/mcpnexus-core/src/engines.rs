@@ -153,7 +153,7 @@ where
         let mut buffer = output.lock().await;
         buffer.extend(prefix.iter().copied());
         buffer.extend(chunk[..count].iter().copied());
-        buffer.push_back(b'\\n');
+        buffer.push_back(b'\n');
         while buffer.len() > MAX_SESSION_BUFFER {
             buffer.pop_front();
         }
