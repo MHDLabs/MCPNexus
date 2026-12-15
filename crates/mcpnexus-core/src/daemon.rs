@@ -20,6 +20,7 @@ struct Runtime {
     config: Mutex<AppConfig>,
     paths: AppPaths,
     registry: Mutex<ToolRegistry>,
+    terminals: crate::engines::TerminalManager,
     shutdown: watch::Sender<bool>,
 }
 
@@ -45,6 +46,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     let (shutdown, _) = watch::channel(false);
     let runtime = Arc::new(Runtime {
         registry: Mutex::new(ToolRegistry::new(&config.disabled_tools)),
+        terminals: crate::engines::TerminalManager::default(),
         config: Mutex::new(config),
         paths: paths.clone(),
         shutdown: shutdown.clone(),
@@ -170,7 +172,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                 }
                 ToolState::Available => {}
             }
-            match crate::engines::execute(&name, arguments).await {
+            match crate::engines::execute(&name, arguments, &runtime.terminals).await {
                 Ok(result) => IpcResponse::success(id, result),
                 Err(error) => IpcResponse::failure(id, error),
             }
