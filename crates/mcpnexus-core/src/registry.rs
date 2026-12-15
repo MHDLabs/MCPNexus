@@ -227,6 +227,54 @@ impl ToolRegistry {
         Self { tools }
     }
 
+    pub async fn detect(disabled: &[String]) -> Self {
+        let mut registry = Self::new(disabled);
+        let capabilities = crate::sway::capabilities().await.unwrap_or(Value::Null);
+
+        if !capabilities["window_management"].as_bool().unwrap_or(false) {
+            for name in [
+                "desktop_windows_list",
+                "desktop_window_info",
+                "desktop_window_focus",
+                "desktop_window_resize",
+            ] {
+                registry.mark_unavailable(name, "Sway IPC is not available in this session");
+            }
+        }
+        if !capabilities["screenshot"].as_bool().unwrap_or(false) {
+            registry.mark_unavailable(
+                "desktop_screenshot",
+                "grim and an active Wayland display are required",
+            );
+        }
+        if !capabilities["pointer_input"].as_bool().unwrap_or(false) {
+            for name in ["desktop_pointer_move", "desktop_click"] {
+                registry.mark_unavailable(
+                    name,
+                    "ydotool and its daemon socket are required for pointer input",
+                );
+            }
+        }
+        if !capabilities["keyboard_input"].as_bool().unwrap_or(false) {
+            for name in ["desktop_type_text", "desktop_hotkey"] {
+                registry.mark_unavailable(
+                    name,
+                    "wtype and an active Wayland display are required for keyboard input",
+                );
+            }
+        }
+        registry
+    }
+
+    pub fn mark_unavailable(&mut self, name: &str, reason: impl Into<String>) {
+        if let Some(tool) = self.tools.get_mut(name)
+            && tool.state != ToolState::Disabled
+        {
+            tool.state = ToolState::Unavailable;
+            tool.reason = Some(reason.into());
+        }
+    }
+
     pub fn list(&self) -> Vec<ToolDefinition> {
         self.tools.values().cloned().collect()
     }
@@ -240,12 +288,18 @@ impl ToolRegistry {
             .tools
             .get_mut(name)
             .ok_or_else(|| format!("unknown tool: {name}"))?;
-        tool.state = if enabled {
-            ToolState::Available
+        if enabled && tool.state == ToolState::Unavailable {
+            return Err(tool
+                .reason
+                .clone()
+                .unwrap_or_else(|| format!("tool is unavailable: {name}")));
+        }
+        if enabled {
+            tool.state = ToolState::Available;
+            tool.reason = None;
         } else {
-            ToolState::Disabled
-        };
-        tool.reason = None;
+            tool.state = ToolState::Disabled;
+        }
         Ok(())
     }
 }
@@ -265,6 +319,17 @@ mod tests {
             registry.get("files_list").unwrap().state,
             ToolState::Available
         );
+    }
+
+    #[test]
+    fn unavailable_tools_cannot_be_reenabled() {
+        let mut registry = ToolRegistry::new(&[]);
+        registry.mark_unavailable("desktop_click", "ydotool socket is missing");
+        assert_eq!(
+            registry.get("desktop_click").unwrap().state,
+            ToolState::Unavailable
+        );
+        assert!(registry.set_enabled("desktop_click", true).is_err());
     }
 
     #[test]
