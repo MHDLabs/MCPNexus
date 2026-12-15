@@ -5,6 +5,7 @@ pub mod engines;
 pub mod ipc;
 pub mod logging;
 pub mod registry;
+pub mod sway;
 
 pub use config::{AppConfig, AppPaths};
 pub use daemon::{DaemonError, run_daemon};
