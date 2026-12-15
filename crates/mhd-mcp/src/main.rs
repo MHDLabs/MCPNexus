@@ -161,7 +161,7 @@ async fn start(paths: &AppPaths) -> Result<()> {
 }
 
 async fn stop(paths: &AppPaths) -> Result<()> {
-    let response = request(&paths.socket_file, IpcAction::Shutdown).await?;
+    let response = request(&paths.socket_file, IpcAction::Shutdown).await.map_err(anyhow::Error::msg)?;
     ensure_ok(response)?;
     for _ in 0..40 {
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -177,7 +177,7 @@ async fn stop(paths: &AppPaths) -> Result<()> {
 }
 
 async fn print_response(paths: &AppPaths, action: IpcAction) -> Result<()> {
-    let response = request(&paths.socket_file, action).await?;
+    let response = request(&paths.socket_file, action).await.map_err(anyhow::Error::msg)?;
     ensure_ok(response)
 }
 
@@ -199,7 +199,7 @@ fn ensure_ok(response: mcpnexus_core::IpcResponse) -> Result<()> {
 async fn logs(paths: &AppPaths, follow: bool, lines: usize) -> Result<()> {
     let mut last_seen: Option<String> = None;
     loop {
-        let response = request(&paths.socket_file, IpcAction::Logs { lines }).await?;
+        let response = request(&paths.socket_file, IpcAction::Logs { lines }).await.map_err(anyhow::Error::msg)?;
         let data = response.data.unwrap_or(Value::Null);
         if let Some(items) = data.get("lines").and_then(Value::as_array) {
             let start = if follow {
