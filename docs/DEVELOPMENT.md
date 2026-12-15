@@ -2,7 +2,7 @@
 
 ## 1. Repository and implementation status
 
-The product scope is approved. Implementation is in progress on `main`: the Rust workspace, Core/daemon/IPC, Tool Registry, Clap CLI, initial Linux system/filesystem/process/terminal engines and a partial Sway IPC desktop integration are committed. Interactive terminal sessions are managed by the shared Core. GitHub Actions passes formatting, workspace tests and Clippy on Ubuntu. Target-specific integration and runtime tests on Arch + SwayFX remain pending because the connected development device is offline.
+The product scope is approved. Implementation continues on `main`: Rust workspace, Core/daemon/IPC, Tool Registry, Clap CLI, Linux system/filesystem/process/terminal engines, Sway integration, AT-SPI2, Firefox Native Messaging, Cloudflare relay, MCP dispatcher and Tauri dashboard are present in source. GitHub Actions is the only permitted environment for builds, tests, lint and package validation. Do not access the user's Home/Arch machine, its files, shell, SSH or remote desktop without separate explicit permission. Real target-session tests on Arch + SwayFX remain pending and must be reported as such.
 
 The target for the first implementation is Arch Linux + SwayFX + Wayland + Firefox. Follow the [Implementation Plan](IMPLEMENTATION-PLAN.md) and [Roadmap](ROADMAP.md).
 
@@ -69,7 +69,7 @@ The Tool Registry is the source of truth for MCP discovery, invocation and dashb
 - MCP compatibility tests with real clients.
 - End-to-end tests from a cloud MCP client to a local tool and back.
 
-Run builds and tests in the development environment. A test skipped because its required environment is missing must not be reported as passed. Do not ask the user to perform routine installation or test steps.
+Run every build, test, lint and package validation in GitHub Actions. A test skipped because its required environment is missing must not be reported as passed. Do not ask the user to perform routine installation or test steps. Do not use the user's Home/Arch computer unless the user separately authorizes it.
 
 ## 7. Documentation updates
 
@@ -88,6 +88,6 @@ Update the relevant documentation with each behavior change: FEATURES, ARCHITECT
 
 ## Arch Linux CI and package workflow
 
-GitHub Actions includes an Arch Linux container job that checks formatting, runs workspace tests and Clippy, and builds release binaries. This is a reproducible package/build check; it does not replace runtime validation on an actual SwayFX desktop.
+GitHub Actions includes an Arch Linux container job that checks formatting, runs workspace tests and Clippy, builds release binaries and runs `makepkg` against the exact workflow commit. The resulting package and binaries are uploaded only when the release job passes. This is a reproducible package/build check; it does not replace runtime validation on an actual SwayFX desktop.
 
 The initial PKGBUILD and user service unit live under `packaging/`. The PKGBUILD is tag-based and must only be used after the matching version tag exists. See [Arch Packaging](ARCH-PACKAGING.md).
