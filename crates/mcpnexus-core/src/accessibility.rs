@@ -6,6 +6,7 @@ use atspi::{
     },
 };
 use serde_json::{Value, json};
+use std::time::Duration;
 
 fn parse_id(id: &str) -> Result<(&str, &str), String> {
     let (bus, path) = id
@@ -22,8 +23,9 @@ fn element_id(bus: &str, path: &str) -> String {
 }
 
 async fn connect() -> Result<AccessibilityConnection, String> {
-    AccessibilityConnection::new()
+    tokio::time::timeout(Duration::from_secs(5), AccessibilityConnection::new())
         .await
+        .map_err(|_| "AT-SPI2 connection timed out".to_owned())?
         .map_err(|error| format!("AT-SPI2 is unavailable: {error}"))
 }
 
@@ -59,16 +61,22 @@ pub async fn status() -> Value {
 }
 
 pub async fn tree(args: &Value) -> Result<Value, String> {
+    tokio::time::timeout(Duration::from_secs(30), tree_snapshot(args))
+        .await
+        .map_err(|_| "AT-SPI tree request timed out after 30 seconds".to_owned())?
+}
+
+async fn tree_snapshot(args: &Value) -> Result<Value, String> {
     let max_depth = args
         .get("max_depth")
         .and_then(Value::as_u64)
-        .unwrap_or(8)
-        .clamp(1, 20) as usize;
+        .unwrap_or(6)
+        .clamp(1, 8) as usize;
     let max_nodes = args
         .get("max_nodes")
         .and_then(Value::as_u64)
-        .unwrap_or(300)
-        .clamp(1, 1000) as usize;
+        .unwrap_or(200)
+        .clamp(1, 500) as usize;
     let connection = connect().await?;
     let root = connection
         .root_accessible_on_registry()

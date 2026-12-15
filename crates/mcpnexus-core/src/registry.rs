@@ -365,8 +365,7 @@ impl ToolRegistry {
                 );
             }
         }
-        let accessibility = crate::accessibility::status().await;
-        if !accessibility["available"].as_bool().unwrap_or(false) {
+        if !capabilities["accessibility"].as_bool().unwrap_or(false) {
             for name in [
                 "accessibility_tree",
                 "accessibility_element_info",
