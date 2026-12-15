@@ -470,6 +470,6 @@ async fn mcp_clients(paths: &AppPaths) -> Result<()> {
         "relay":health,
         "note":"The current Streamable HTTP transport does not maintain named client sessions. Active in-flight requests are reported by the relay when available."
     });
-    println!("{}",serde_json::to_string_pretty(&result)?);
+    println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(())
 }
