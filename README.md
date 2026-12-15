@@ -87,4 +87,4 @@ Features such as broad multi-OS support, advanced policy systems, sophisticated 
 
 ## License
 
-A project license has not been selected yet. Until a license is added to this repository, do not assume that the source or documentation is available under a particular open-source license.
+MCPNexus is licensed under the [MIT License](LICENSE). You are free to use, modify, distribute, and build upon the project, subject to the license terms.
