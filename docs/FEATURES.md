@@ -30,7 +30,7 @@ The current source implementation and verified CI coverage are summarized in the
 
 ## 2. Desktop and screen
 
-| Proposed tool | Intended behavior | Notes |
+| Tool | Intended behavior | Notes |
 | --- | --- | --- |
 | `desktop_screenshot` | Capture the current Wayland desktop as PNG | Active Wayland session and `grim` |
 | `desktop_pointer_move` | Move pointer to a coordinate | `ydotool` and its daemon socket |
@@ -42,7 +42,7 @@ These tools are implemented using `grim`, `ydotool` and Sway IPC. The current sc
 
 ## 3. Keyboard
 
-| Proposed tool | Intended behavior | Notes |
+| Tool | Intended behavior | Notes |
 | --- | --- | --- |
 | `desktop_type_text` | Type text into the focused application | Wayland and `wtype` |
 | `desktop_hotkey` | Send a key with ctrl, alt, shift or logo modifiers | Wayland and `wtype` |
@@ -51,7 +51,7 @@ Keyboard behavior varies by layout and compositor. Unsupported input returns a c
 
 ## 4. Windows and desktop state
 
-| Proposed tool | Intended behavior |
+| Tool | Intended behavior |
 | --- | --- |
 | `desktop_windows_list` | List windows from the Sway IPC tree |
 | `desktop_window_info` | Inspect a Sway container by ID |
@@ -62,7 +62,7 @@ Use Sway IPC for window inspection and supported operations. Document exact fiel
 
 ## 5. Accessibility and semantic interaction
 
-| Proposed tool | Intended behavior | Notes |
+| Tool | Intended behavior | Notes |
 | --- | --- | --- |
 | `accessibility_status` | Report whether the AT-SPI2 session bus is available | Always registered |
 | `accessibility_tree` | Read a bounded tree snapshot | Maximum 500 nodes and depth 8; default 200 nodes and depth 6 |
@@ -76,59 +76,63 @@ Tree traversal has a 30-second deadline. IDs may become stale when an applicatio
 
 ## 6. Firefox
 
-| Proposed tool | Intended behavior |
+| Tool | Intended behavior |
 | --- | --- |
-| list_tabs | List tabs in the connected Firefox instance |
-| switch_tab | Select a tab |
-| navigate | Navigate a tab to a URL |
-| read_page | Extract page content and metadata |
-| click_element | Activate a page element |
-| fill_form | Fill supported form fields |
-| browser_state | Report extension/native-host connection and browser state |
+| `firefox_status` | Report Native Messaging host and extension status |
+| `firefox_tabs_list` | List tabs in the connected Firefox profile |
+| `firefox_tab_activate` | Activate a tab by ID |
+| `firefox_tab_navigate` | Navigate a tab to an HTTP/HTTPS URL |
+| `firefox_tab_close` | Close a tab by ID |
+| `firefox_page_read` | Read visible text and metadata |
+| `firefox_element_click` | Click by CSS selector or exact visible text |
+| `firefox_form_fill` | Fill an input or textarea by CSS selector |
 
 Implemented in `firefox-extension/` and `mhd-mcp native-host`, with a private Unix-socket bridge and correlated requests. Tools cover tab listing/activation/navigation/closing, page reading, element clicking and form filling. A real Firefox profile test remains pending. AT-SPI2 semantic interaction is implemented in source; validation against the actual target desktop and application toolkits remains pending.
 
 ## 7. Filesystem
 
-| Proposed tool | Intended behavior |
+| Tool | Intended behavior |
 | --- | --- |
-| list_files | List directory contents |
-| read_file | Read a file |
-| write_file | Create or replace file content |
-| search_files | Search paths or file contents within a defined scope |
-| delete_file | Delete a selected file |
+| `files_list` | List directory entries |
+| `files_read` | Read a UTF-8 text file (up to 1 MiB) |
+| `files_write` | Create or replace a UTF-8 text file (up to 1 MiB) |
+| `files_search` | Search file and directory names under a root |
+| `files_delete` | Delete a file or symbolic link, not a directory |
 
 Schemas must define paths, encoding, output limits and error conditions.
 
 ## 8. Terminal
 
-| Proposed tool | Intended behavior |
+| Tool | Intended behavior |
 | --- | --- |
-| execute_command | Execute a command and return its result |
-| start_terminal | Start a managed interactive terminal session |
-| read_terminal | Read available output from a session |
-| send_terminal_input | Send input to a running session |
+| `terminal_execute_command` | Execute one program without a shell |
+| `terminal_start` | Start a managed interactive session |
+| `terminal_read` | Read and drain buffered output |
+| `terminal_send_input` | Send text to a session |
+| `terminal_stop` | Request graceful termination |
+| `terminal_list` | List managed sessions |
+| `terminal_close` | Close and remove a session |
 
 One-shot execution has a configurable timeout bounded to 100–120,000 ms and per-stream output capped at 1 MiB. Managed sessions buffer at most 1 MiB and the daemon caps concurrent sessions at eight. Sessions require explicit read/stop/close lifecycle management.
 
 ## 9. Processes
 
-| Proposed tool | Intended behavior |
+| Tool | Intended behavior |
 | --- | --- |
-| list_processes | List running processes |
-| get_process_info | Inspect a selected process |
-| kill_process | Request process termination |
+| `process_list` | List visible Linux processes |
+| `process_get_info` | Inspect a process by PID |
+| `process_kill` | Request graceful SIGTERM |
 
 Normalize process identifiers and return a clear result when a process has already exited.
 
 ## 10. System and services
 
-| Proposed tool | Intended behavior |
+| Tool | Intended behavior |
 | --- | --- |
-| system_info | Report OS, kernel, architecture and host information |
-| resource_usage | Report CPU, memory and supported resource metrics |
-| list_services | List services visible to the current user/session |
-| service_action | Perform a supported service lifecycle action |
+| `system_info` | Report OS, kernel, architecture and host information |
+| `system_resource_usage` | Report CPU, memory and load metrics |
+| `system_list_services` | List visible user and system services |
+| `system_service_action` | Start, stop or restart a systemd service |
 
 Document user/system service differences and required privileges when implementing the tools.
 
@@ -154,7 +158,7 @@ The Tool Registry is the source of truth for MCP discovery, invocation and dashb
 
 ## 13. Implementation snapshot
 
-The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented. The Worker uses separate client and daemon credentials, validates modern MCP request headers and bounds body/concurrency/timeouts. Worker tests/typecheck and Rust tests cover local protocol behavior; deployed end-to-end interoperability remains pending. Arch Linux CI now runs workspace tests, Clippy and a release build, but actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
+The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented. The Worker uses separate client and daemon credentials, validates modern MCP request headers and bounds body/concurrency/timeouts. Worker tests/typecheck and Rust tests cover local protocol behavior; deployed end-to-end interoperability remains pending. Arch Linux CI is configured to run workspace tests, Clippy, release builds and a real PKGBUILD package build; a fully green latest-main run is still required. Actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
 
 ## 14. Approved MVP delivery order
 
