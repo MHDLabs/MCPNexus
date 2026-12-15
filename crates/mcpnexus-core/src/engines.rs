@@ -665,7 +665,7 @@ mod tests {
         let session_id = started["session_id"].as_str().unwrap();
 
         manager
-            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\\n"}))
+            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\n"}))
             .await
             .unwrap();
         tokio::time::sleep(Duration::from_millis(100)).await;
