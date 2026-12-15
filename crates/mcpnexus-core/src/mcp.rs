@@ -109,7 +109,10 @@ fn initialize(params: &Value) -> Result<Value, (i64, String)> {
         .and_then(Value::as_str)
         .ok_or_else(|| (-32602, "initialize requires protocolVersion".to_owned()))?;
     if !params.get("capabilities").is_some_and(Value::is_object) {
-        return Err((-32602, "initialize requires object client capabilities".into()));
+        return Err((
+            -32602,
+            "initialize requires object client capabilities".into(),
+        ));
     }
     let client_info = params
         .get("clientInfo")
