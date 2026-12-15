@@ -1,11 +1,8 @@
 use atspi::{
     AccessibilityConnection,
     proxy::{
-        accessible::AccessibleProxy,
-        action::ActionProxy,
-        component::ComponentProxy,
-        editable_text::EditableTextProxy,
-        text::TextProxy,
+        accessible::AccessibleProxy, action::ActionProxy, component::ComponentProxy,
+        editable_text::EditableTextProxy, text::TextProxy,
     },
 };
 use serde_json::{Value, json};
@@ -195,7 +192,10 @@ pub async fn action(args: &Value) -> Result<Value, String> {
         .build()
         .await
         .map_err(|error| format!("element does not expose AT-SPI Action: {error}"))?;
-    let actions = proxy.get_actions().await.map_err(|error| error.to_string())?;
+    let actions = proxy
+        .get_actions()
+        .await
+        .map_err(|error| error.to_string())?;
     let index = actions
         .iter()
         .position(|candidate| candidate.name.eq_ignore_ascii_case(action_name))
@@ -222,7 +222,10 @@ pub async fn focus(args: &Value) -> Result<Value, String> {
         .build()
         .await
         .map_err(|error| format!("element does not expose AT-SPI Component: {error}"))?;
-    let success = proxy.grab_focus().await.map_err(|error| error.to_string())?;
+    let success = proxy
+        .grab_focus()
+        .await
+        .map_err(|error| error.to_string())?;
     Ok(json!({"element_id":id,"focused":success}))
 }
 
@@ -289,10 +292,7 @@ mod tests {
     #[test]
     fn accessibility_ids_round_trip() {
         let id = element_id(":1.42", "/org/example/button");
-        assert_eq!(
-            parse_id(&id).unwrap(),
-            (":1.42", "/org/example/button")
-        );
+        assert_eq!(parse_id(&id).unwrap(), (":1.42", "/org/example/button"));
     }
 
     #[test]
