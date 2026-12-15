@@ -1,6 +1,7 @@
 //! Shared, headless MCPNexus runtime primitives.
 pub mod config;
 pub mod daemon;
+pub mod engines;
 pub mod ipc;
 pub mod logging;
 pub mod registry;
