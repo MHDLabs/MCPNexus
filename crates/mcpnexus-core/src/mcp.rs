@@ -28,7 +28,11 @@ pub async fn handle(
     };
 
     if !id.is_string() && !id.is_number() {
-        return Some(rpc_error(id, -32600, "JSON-RPC id must be a string or number"));
+        return Some(rpc_error(
+            id,
+            -32600,
+            "JSON-RPC id must be a string or number",
+        ));
     }
 
     let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
