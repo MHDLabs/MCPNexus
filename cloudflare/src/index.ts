@@ -73,15 +73,8 @@ export default {
     const modernVersion = payload.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
     if (modernVersion === MODERN_VERSION) {
       const protocolHeader = request.headers.get("MCP-Protocol-Version");
-      const methodHeader = request.headers.get("Mcp-Method");
-      if (protocolHeader !== MODERN_VERSION || methodHeader !== payload.method) {
-        return jsonError(payload.id ?? null, -32020, "MCP routing header mismatch", 400);
-      }
-      if (payload.method === "tools/call") {
-        const name = payload.params?.name;
-        if (typeof name !== "string" || request.headers.get("Mcp-Name") !== name) {
-          return jsonError(payload.id ?? null, -32020, "Mcp-Name does not match tools/call params.name", 400);
-        }
+      if (protocolHeader !== MODERN_VERSION) {
+        return jsonError(payload.id ?? null, -32020, "MCP-Protocol-Version does not match request metadata", 400);
       }
     } else if (payload.method === "initialize") {
       if (payload.params?.protocolVersion !== LEGACY_VERSION) {
