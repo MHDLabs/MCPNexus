@@ -196,14 +196,14 @@ fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<()
             }
         }
         let properties = schema.get("properties").and_then(Value::as_object);
-        if schema.get("additionalProperties") == Some(&Value::Bool(false)) {
-            if let Some(key) = object.keys().find(|key| {
+        if schema.get("additionalProperties") == Some(&Value::Bool(false))
+            && let Some(key) = object.keys().find(|key| {
                 !properties.is_some_and(|properties| properties.contains_key(key.as_str()))
-            }) {
-                return Err(format!(
-                    "invalid arguments at {path}: unknown property {key}"
-                ));
-            }
+            })
+        {
+            return Err(format!(
+                "invalid arguments at {path}: unknown property {key}"
+            ));
         }
         if let Some(properties) = properties {
             for (key, child_schema) in properties {
