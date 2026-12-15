@@ -674,7 +674,12 @@ mod tests {
             .read(&json!({"session_id":session_id}))
             .await
             .unwrap();
-        assert!(result["output"].as_str().unwrap().contains("hello-mcpnexus"));
+        assert!(
+            result["output"]
+                .as_str()
+                .unwrap()
+                .contains("hello-mcpnexus")
+        );
         manager
             .close(&json!({"session_id":session_id}))
             .await
