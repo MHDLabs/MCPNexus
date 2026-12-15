@@ -168,4 +168,19 @@ mod tests {
         let response = handle(json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &registry, &terminals).await;
         assert!(response.is_none());
     }
+
+    #[tokio::test]
+    async fn tools_call_executes_through_the_shared_registry() {
+        let registry = ToolRegistry::new(&[]);
+        let terminals = TerminalManager::default();
+        let response = handle(json!({
+            "jsonrpc":"2.0",
+            "id":7,
+            "method":"tools/call",
+            "params":{"name":"system_info","arguments":{}}
+        }), &registry, &terminals).await.unwrap();
+        assert_eq!(response["id"], 7);
+        assert_eq!(response["result"]["isError"], false);
+        assert!(response["result"]["structuredContent"]["os"].is_string());
+    }
 }
