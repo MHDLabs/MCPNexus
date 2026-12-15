@@ -157,7 +157,7 @@ test("legacy notifications return HTTP 202 without an RPC response", async () =>
   assert.equal(response.status, 202);
 });
 
-test("modern MCP requests use standard protocol headers without custom routing headers", async () => {
+test("modern MCP requests validate required metadata headers", async () => {
   const payload = {
     jsonrpc: "2.0",
     id: "discover-1",
@@ -170,6 +170,7 @@ test("modern MCP requests use standard protocol headers without custom routing h
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "server/discover",
     },
     body: JSON.stringify(payload),
   }), env);
@@ -177,21 +178,55 @@ test("modern MCP requests use standard protocol headers without custom routing h
   assert.equal(dispatched.at(-1).method, "server/discover");
 });
 
-test("modern MCP requests reject a mismatched protocol version header", async () => {
+test("modern MCP rejects mismatched method and name metadata", async () => {
   const payload = {
     jsonrpc: "2.0",
-    id: "discover-mismatch",
-    method: "server/discover",
-    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+    id: "tool-call-1",
+    method: "tools/call",
+    params: {
+      name: "files_read",
+      arguments: { path: "/tmp/example.txt" },
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    },
+  };
+  const headers = {
+    authorization: "Bearer " + token,
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "files_write",
+  };
+  const response = await worker.fetch(request("/mcp", {
+    headers,
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(response.status, 400);
+});
+
+test("modern MCP decodes Base64 sentinel values in Mcp-Name", async () => {
+  const name = "fíles_read";
+  const encoded = "=?base64?" + Buffer.from(name, "utf8").toString("base64") + "?=";
+  const payload = {
+    jsonrpc: "2.0",
+    id: "tool-call-unicode",
+    method: "tools/call",
+    params: {
+      name,
+      arguments: {},
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    },
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
       authorization: "Bearer " + token,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
-      "MCP-Protocol-Version": "2025-11-25",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/call",
+      "Mcp-Name": encoded,
     },
     body: JSON.stringify(payload),
   }), env);
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 200);
 });
