@@ -15,6 +15,7 @@ pub async fn run_relay_loop(
     config: AppConfig,
     registry: Arc<Mutex<ToolRegistry>>,
     terminals: TerminalManager,
+    firefox: crate::firefox::FirefoxManager,
     state: Arc<RwLock<String>>,
 ) {
     let Some(token) = config
