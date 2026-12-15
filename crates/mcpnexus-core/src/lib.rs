@@ -4,6 +4,7 @@ pub mod daemon;
 pub mod engines;
 pub mod ipc;
 pub mod logging;
+pub mod mcp;
 pub mod registry;
 pub mod sway;
 
