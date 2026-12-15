@@ -138,6 +138,7 @@ async fn connect_and_serve(
                         let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
                         let registry = registry.clone();
                         let terminals = terminals.clone();
+                        let firefox = firefox.clone();
                         let sender = sender.clone();
                         let permit = concurrency.clone().try_acquire_owned();
                         let Ok(permit) = permit else {
