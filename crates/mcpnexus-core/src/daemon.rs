@@ -172,7 +172,15 @@ async fn handle_firefox_host(
 
     let mut disconnect_reason = "Firefox Native Messaging host disconnected".to_owned();
     line.clear();
-    while reader.read_line(&mut line).await? > 0 {
+    loop {
+        match reader.read_line(&mut line).await {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(error) => {
+                disconnect_reason = format!("Firefox bridge socket error: {error}");
+                break;
+            }
+        }
         let frame: Value = match serde_json::from_str(&line) {
             Ok(frame) => frame,
             Err(error) => {
