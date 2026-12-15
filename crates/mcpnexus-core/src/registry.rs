@@ -106,6 +106,42 @@ impl ToolRegistry {
                 "terminal",
                 json!({"type":"object","properties":{"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"},"timeout_ms":{"type":"integer","minimum":100,"maximum":120000}},"required":["command"],"additionalProperties":false}),
             ),
+            (
+                "terminal_start",
+                "Start an interactive local command session.",
+                "terminal",
+                json!({"type":"object","properties":{"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"}},"required":["command"],"additionalProperties":false}),
+            ),
+            (
+                "terminal_read",
+                "Read and drain buffered output from a terminal session.",
+                "terminal",
+                json!({"type":"object","properties":{"session_id":{"type":"string"}},"required":["session_id"],"additionalProperties":false}),
+            ),
+            (
+                "terminal_send_input",
+                "Send text to a running terminal session.",
+                "terminal",
+                json!({"type":"object","properties":{"session_id":{"type":"string"},"input":{"type":"string"}},"required":["session_id","input"],"additionalProperties":false}),
+            ),
+            (
+                "terminal_stop",
+                "Request graceful termination of a terminal session.",
+                "terminal",
+                json!({"type":"object","properties":{"session_id":{"type":"string"}},"required":["session_id"],"additionalProperties":false}),
+            ),
+            (
+                "terminal_list",
+                "List managed terminal sessions.",
+                "terminal",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "terminal_close",
+                "Close and remove a managed terminal session.",
+                "terminal",
+                json!({"type":"object","properties":{"session_id":{"type":"string"}},"required":["session_id"],"additionalProperties":false}),
+            ),
         ];
 
         let tools = candidates
