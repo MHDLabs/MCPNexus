@@ -8,9 +8,9 @@
 
 ## وضعیت پروژه
 
-**محدودهٔ محصول تأیید شده؛ پیاده‌سازی در حال انجام است.**
+**محدودهٔ محصول تأیید شده؛ پیاده‌سازی همچنان ادامه دارد.**
 
-Workspace و هستهٔ Rust، Daemon و IPC محلی، Tool Registry و CLI مبتنی بر Clap پیاده‌سازی شده‌اند. ابزارهای اولیهٔ لینوکسی برای سیستم، فایل‌ها، پردازش‌ها و ترمینال هم اضافه شده‌اند. یکپارچه‌سازی اولیهٔ Sway IPC نیز مدیریت پنجره‌ها، گرفتن اسکرین‌شات و ورودی Wayland از طریق ابزارهای اختیاری را پوشش می‌دهد. GitHub Actions بررسی فرمت، تست‌ها و Clippy را در Ubuntu می‌گذراند و اکنون ساخت و تست در کانتینر Arch Linux نیز به آن اضافه شده است. اجرای واقعی دسکتاپ روی Arch و SwayFX هنوز آزمایش نشده؛ اسکرول، AT-SPI، Firefox، Cloudflare Relay، MCP و داشبورد Tauri همچنان باقی مانده‌اند.
+هستهٔ مشترک Rust، Daemon و IPC، Tool Registry، CLI، موتورهای اولیهٔ لینوکس، اتصال Sway، Cloudflare Worker و پل Relay، پردازشگر MCP JSON-RPC و نسخهٔ اولیهٔ داشبورد Tauri 2 پیاده‌سازی شده‌اند. داشبورد از IPC و Registry مشترک استفاده می‌کند، System Tray دارد و مدیریت ابزارها، وضعیت و Deploy کردن Cloudflare، گزارش‌ها و تنظیمات را پوشش می‌دهد. GitHub Actions فرمت، تست‌ها و Clippy مربوط به Rust، بررسی نوع و تست‌های Worker را اجرا می‌کند؛ در کانتینر Arch نیز تست کامل Workspace، Clippy و ساخت باینری انتشار انجام می‌شود و خروجی‌ها به‌صورت Artifact ذخیره می‌شوند. اجرای واقعی در نشست SwayFX و ارتباط سرتاسری با Worker مستقرشده و MCP Client هنوز تأیید نشده است. AT-SPI، Native Messaging فایرفاکس، اسکرول و سیاست‌های مجوزدهی تولیدی هنوز باقی مانده‌اند.
 
 ## MCPNexus چه اجزایی دارد؟
 
@@ -81,6 +81,7 @@ MCPNexus خودش مدل هوش مصنوعی یا Agent محلی اجرا نمی
 - [Platform](docs/PLATFORM.md)
 - [Development](docs/DEVELOPMENT.md)
 - [Arch Packaging](docs/ARCH-PACKAGING.md)
+- [Security and Production Readiness](docs/SECURITY.md)
 - [Architecture Decisions](docs/DECISIONS.md)
 - [Contributing](CONTRIBUTING.md)
 - [English README](README.md)
