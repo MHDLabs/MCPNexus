@@ -26,6 +26,9 @@ impl FirefoxManager {
     pub async fn attach(&self, writer: mpsc::Sender<String>) -> String {
         let connection_id = Uuid::new_v4().to_string();
         let mut state = self.state.lock().await;
+        if let Some(old_writer) = state.writer.take() {
+            let _ = old_writer.try_send(json!({"type":"shutdown"}).to_string());
+        }
         for (_, pending) in state.pending.drain() {
             let _ = pending.send(Err("Firefox Native Messaging host was replaced".into()));
         }
@@ -77,10 +80,10 @@ impl FirefoxManager {
         }
     }
 
-    pub async fn disconnect(&self, connection_id: &str, reason: String) {
+    pub async fn disconnect(&self, connection_id: &str, reason: String) -> bool {
         let mut state = self.state.lock().await;
         if state.connection_id.as_deref() != Some(connection_id) {
-            return;
+            return false;
         }
         state.connection_id = None;
         state.writer = None;
@@ -89,6 +92,7 @@ impl FirefoxManager {
         for (_, pending) in state.pending.drain() {
             let _ = pending.send(Err(reason.clone()));
         }
+        true
     }
 
     pub async fn request(&self, method: &str, params: Value) -> Result<Value, String> {
