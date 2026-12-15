@@ -33,7 +33,7 @@ function legacyHeaders(extra = {}) {
   return {
     authorization: "Bearer " + token,
     "content-type": "application/json",
-    accept: "application/json",
+    accept: "application/json, text/event-stream",
     "MCP-Protocol-Version": "2025-11-25",
     ...extra,
   };
@@ -76,6 +76,26 @@ test("MCP validates content type and JSON-RPC envelope", async () => {
   assert.equal(invalid.status, 400);
 });
 
+test("MCP rejects an incomplete Accept header", async () => {
+  const payload = {
+    jsonrpc: "2.0",
+    id: "init-accept",
+    method: "initialize",
+    params: { protocolVersion: "2025-11-25" },
+  };
+  const onlyJson = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders({ accept: "application/json" }),
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(onlyJson.status, 406);
+
+  const onlyEvents = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders({ accept: "text/event-stream" }),
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(onlyEvents.status, 406);
+});
+
 test("legacy initialize is forwarded and returns the MCP response", async () => {
   dispatched = [];
   const payload = {
@@ -113,7 +133,7 @@ test("modern routing headers must match the JSON-RPC method", async () => {
     headers: {
       authorization: "Bearer " + token,
       "content-type": "application/json",
-      accept: "application/json",
+      accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
       "Mcp-Method": "tools/list",
     },

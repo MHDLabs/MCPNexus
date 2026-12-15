@@ -72,8 +72,11 @@ export default {
     }
 
     const accept = request.headers.get("accept") ?? "";
-    if (!accept.includes("application/json") && !accept.includes("text/event-stream")) {
-      return new Response("Accept must include application/json or text/event-stream", { status: 406 });
+    const acceptedTypes = new Set(
+      accept.split(",").map((item) => item.split(";")[0].trim().toLowerCase()),
+    );
+    if (!acceptedTypes.has("application/json") || !acceptedTypes.has("text/event-stream")) {
+      return new Response("Accept must include both application/json and text/event-stream", { status: 406 });
     }
 
     const stub = env.RELAY.get(env.RELAY.idFromName("primary"));
