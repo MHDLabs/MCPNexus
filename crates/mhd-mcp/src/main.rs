@@ -54,9 +54,15 @@ enum CloudflareCommands {
 #[derive(Subcommand)]
 enum ToolCommands {
     List,
-    Info { name: String },
-    Enable { name: String },
-    Disable { name: String },
+    Info {
+        name: String,
+    },
+    Enable {
+        name: String,
+    },
+    Disable {
+        name: String,
+    },
     Call {
         name: String,
         #[arg(long, default_value = "{}")]
