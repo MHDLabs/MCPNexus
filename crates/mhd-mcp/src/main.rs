@@ -416,7 +416,6 @@ async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
     Ok(())
 }
 
-
 async fn cloudflare_health(paths: &AppPaths) -> Result<Value> {
     let config = AppConfig::load(paths)?;
     let Some(endpoint) = config.cloudflare.endpoint.as_deref() else {
@@ -424,12 +423,21 @@ async fn cloudflare_health(paths: &AppPaths) -> Result<Value> {
     };
     let url = format!("{}/health", endpoint.trim_end_matches('/'));
     let output = tokio::process::Command::new("curl")
-        .args(["--fail","--silent","--show-error","--max-time","10",&url])
+        .args([
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "10",
+            &url,
+        ])
         .output()
         .await
         .context("curl is required to query Cloudflare relay status")?;
     if !output.status.success() {
-        return Ok(json!({"configured":true,"reachable":false,"error":String::from_utf8_lossy(&output.stderr).trim()}));
+        return Ok(
+            json!({"configured":true,"reachable":false,"error":String::from_utf8_lossy(&output.stderr).trim()}),
+        );
     }
     let health: Value = serde_json::from_slice(&output.stdout)
         .context("Cloudflare health endpoint returned invalid JSON")?;
@@ -449,7 +457,7 @@ async fn mcp_status(paths: &AppPaths) -> Result<()> {
         "cloudflare":cloudflare,
         "transport":"Cloudflare Worker Streamable HTTP -> Durable Object -> local outbound WebSocket",
     });
-    println!("{}",serde_json::to_string_pretty(&result)?);
+    println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(())
 }
 

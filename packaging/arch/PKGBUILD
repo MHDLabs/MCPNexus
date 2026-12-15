@@ -6,7 +6,7 @@ pkgdesc="Local computer-control runtime for cloud MCP clients"
 arch=('x86_64' 'aarch64')
 url="https://github.com/MHDLabs/MCPNexus"
 license=('MIT')
-depends=('glibc' 'gcc-libs')
+depends=('glibc' 'gcc-libs' 'curl')
 makedepends=('rust' 'cargo' 'git')
 optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input' 'wtype: keyboard input' 'systemd: user service management')
 source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#tag=v${pkgver}")

@@ -1,7 +1,7 @@
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::PathBuf};
 use std::os::unix::fs::PermissionsExt;
+use std::{fs, io, path::PathBuf};
 
 #[derive(Debug, Clone)]
 pub struct AppPaths {
@@ -157,9 +157,26 @@ mod tests {
         };
         paths.ensure().unwrap();
         AppConfig::default().save(&paths).unwrap();
-        assert_eq!(fs::metadata(&paths.config_dir).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(fs::metadata(&paths.data_dir).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(fs::metadata(&paths.config_file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&paths.config_dir)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&paths.data_dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&paths.config_file)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
     }
 
     #[test]
