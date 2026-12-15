@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>MCPNexus</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="mark">N</div><div><strong>MCPNexus</strong><small>LOCAL CONTROL PLANE</small></div></div>
+      <div class="nav-label">WORKSPACE</div>
+      <nav id="navigation">
+        <button class="nav-item active" data-page="overview">◈ <span>Overview</span></button>
+        <button class="nav-item" data-page="cloudflare">⌁ <span>Cloudflare Relay</span></button>
+        <button class="nav-item" data-page="desktop">▣ <span>Desktop</span></button>
+        <button class="nav-item" data-page="firefox">◉ <span>Firefox</span></button>
+        <button class="nav-item" data-page="terminal">⌘ <span>Terminal</span></button>
+        <button class="nav-item" data-page="tools">⌗ <span>MCP Tools</span></button>
+        <button class="nav-item" data-page="connections">⇄ <span>Connections</span></button>
+        <button class="nav-item" data-page="logs">≡ <span>Logs</span></button>
+        <button class="nav-item" data-page="settings">⚙ <span>Settings</span></button>
+      </nav>
+      <div class="sidebar-bottom"><span class="pulse"></span><span id="sidebar-state">Checking runtime</span><small>v0.1.0 · Arch Linux target</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">MHDLABS / MCPNEXUS</span><h1 id="page-title">Overview</h1></div><div class="top-actions"><span class="local-pill"><i></i> LOCAL INSTANCE</span><button id="refresh" class="icon-button" title="Refresh">↻</button></div></header>
+      <section id="content" class="content"><div class="loading">Connecting to local runtime…</div></section>
+      <div id="toast" class="toast" role="status"></div>
+    </main>
+  </div>
+</body>
+</html>
