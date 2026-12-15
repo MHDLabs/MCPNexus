@@ -153,7 +153,10 @@ impl AppConfig {
     pub fn masked_toml(&self) -> io::Result<String> {
         let mut safe = self.clone();
         if safe.cloudflare.relay_token.is_some() {
-            safe.cloudflare.auth_token = Some("********".into());
+            safe.cloudflare.relay_token = Some("********".into());
+        }
+        if safe.cloudflare.client_token.is_some() {
+            safe.cloudflare.client_token = Some("********".into());
         }
         toml::to_string_pretty(&safe).map_err(io::Error::other)
     }
@@ -247,7 +250,8 @@ mod tests {
     #[test]
     fn config_display_masks_both_cloudflare_secrets() {
         let mut config = AppConfig::default();
-        config.cloudflare.auth_token = Some("private-relay-token".into());
+        config.cloudflare.relay_token = Some("private-relay-token".into());
+        config.cloudflare.client_token = Some("private-client-token".into());
         let shown = config.masked_toml().unwrap();
         assert!(!shown.contains("private-relay-token"));
         assert!(!shown.contains("private-client-token"));
