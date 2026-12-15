@@ -36,7 +36,15 @@ pub async fn run_relay_loop(
         *state.write().await = "not_configured".into();
         return;
     };
-    let url = websocket_url(&endpoint);
+    let url = match websocket_url(&endpoint) {
+        Ok(url) => url,
+        Err(error) => {
+            *state.write().await = "invalid_endpoint".into();
+            warn!(event = "relay_invalid_endpoint", error = %error);
+            return;
+        }
+    };
+    let request_timeout = Duration::from_secs(config.request_timeout_seconds.clamp(1, 55));
     let mut backoff = 1u64;
 
     loop {
@@ -48,6 +56,7 @@ pub async fn run_relay_loop(
             terminals.clone(),
             firefox.clone(),
             state.clone(),
+            request_timeout,
         )
         .await
         {
@@ -60,20 +69,25 @@ pub async fn run_relay_loop(
     }
 }
 
-fn websocket_url(endpoint: &str) -> String {
+fn websocket_url(endpoint: &str) -> Result<String, String> {
     let base = endpoint.trim_end_matches('/');
-    let converted = if let Some(rest) = base.strip_prefix("https://") {
-        format!("wss://{rest}")
-    } else if let Some(rest) = base.strip_prefix("http://") {
-        format!("ws://{rest}")
-    } else {
-        base.to_owned()
-    };
-    if converted.ends_with("/connect") {
+    let rest = base
+        .strip_prefix("https://")
+        .ok_or_else(|| "Cloudflare relay endpoint must use HTTPS".to_owned())?;
+    if rest.is_empty()
+        || rest.starts_with('/')
+        || rest.contains('?')
+        || rest.contains('#')
+        || rest.contains(' ')
+    {
+        return Err("Cloudflare relay endpoint is not a valid HTTPS base URL".into());
+    }
+    let converted = format!("wss://{rest}");
+    Ok(if converted.ends_with("/connect") {
         converted
     } else {
         format!("{converted}/connect")
-    }
+    })
 }
 
 async fn connect_and_serve(
@@ -83,6 +97,7 @@ async fn connect_and_serve(
     terminals: TerminalManager,
     firefox: crate::firefox::FirefoxManager,
     state: Arc<RwLock<String>>,
+    request_timeout: Duration,
 ) -> Result<(), String> {
     let mut request = url
         .into_client_request()
@@ -90,8 +105,9 @@ async fn connect_and_serve(
     let authorization =
         HeaderValue::from_str(&format!("Bearer {token}")).map_err(|error| error.to_string())?;
     request.headers_mut().insert(AUTHORIZATION, authorization);
-    let (socket, _) = connect_async(request)
+    let (socket, _) = tokio::time::timeout(Duration::from_secs(15), connect_async(request))
         .await
+        .map_err(|_| "relay WebSocket connection timed out after 15 seconds".to_owned())?
         .map_err(|error| error.to_string())?;
     *state.write().await = "online".into();
     info!(event = "relay_connected", endpoint = %url);
@@ -163,9 +179,21 @@ async fn connect_and_serve(
                         tokio::spawn(async move {
                             let _permit = permit;
                             let snapshot = registry.lock().await.clone();
-                            let response = mcp::handle(payload, &snapshot, &terminals, &firefox)
-                                .await
-                                .unwrap_or(Value::Null);
+                            let rpc_id = payload.get("id").cloned().unwrap_or(Value::Null);
+                            let response = match tokio::time::timeout(
+                                request_timeout,
+                                mcp::handle(payload, &snapshot, &terminals, &firefox),
+                            )
+                            .await
+                            {
+                                Ok(response) => response.unwrap_or(Value::Null),
+                                Err(_) if rpc_id.is_null() => Value::Null,
+                                Err(_) => json!({
+                                    "jsonrpc":"2.0",
+                                    "id":rpc_id,
+                                    "error":{"code":-32002,"message":"Local tool request timed out"}
+                                }),
+                            };
                             let response_frame = json!({
                                 "type":"response",
                                 "request_id":request_id,
@@ -206,13 +234,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn rejects_insecure_or_malformed_worker_urls() {
+        assert!(websocket_url("http://example.workers.dev").is_err());
+        assert!(websocket_url("https://").is_err());
+        assert!(websocket_url("https://example.workers.dev?token=x").is_err());
+    }
+
+    #[test]
     fn converts_worker_http_url_to_websocket_connect_url() {
         assert_eq!(
-            websocket_url("https://example.workers.dev"),
+            websocket_url("https://example.workers.dev").unwrap(),
             "wss://example.workers.dev/connect"
         );
         assert_eq!(
-            websocket_url("https://example.workers.dev/connect"),
+            websocket_url("https://example.workers.dev/connect").unwrap(),
             "wss://example.workers.dev/connect"
         );
     }
