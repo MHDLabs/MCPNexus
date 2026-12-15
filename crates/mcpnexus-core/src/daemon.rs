@@ -73,7 +73,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
         paths: paths.clone(),
         shutdown: shutdown.clone(),
     });
-    if relay_config.cloudflare.endpoint.is_some() && relay_config.cloudflare.auth_token.is_some() {
+    if relay_config.cloudflare.endpoint.is_some() && relay_config.cloudflare.relay_token.is_some() {
         let relay_runtime = runtime.clone();
         tokio::spawn(async move {
             crate::relay::run_relay_loop(
