@@ -91,6 +91,7 @@ jobs:
           useradd --create-home builder
           mkdir -p dist
           chown -R builder:builder "$GITHUB_WORKSPACE"
+          cd packaging/arch
           runuser -u builder -- env PKGDEST="$GITHUB_WORKSPACE/dist" CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" makepkg --nodeps --noconfirm --cleanbuild
       - name: Prepare release artifacts
         run: |
