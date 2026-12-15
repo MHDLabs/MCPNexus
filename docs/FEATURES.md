@@ -2,6 +2,22 @@
 
 This document describes the approved product capabilities and their current status. Source implementation, CI verification and target-platform runtime verification are separate states; a successful build does not imply a feature has been exercised in a real desktop session.
 
+## Current status snapshot
+
+| Area | Source implementation | Automated validation | Real-session validation |
+| --- | --- | --- | --- |
+| Rust Core, daemon, IPC and CLI | Implemented | Ubuntu tests/Clippy and Arch workspace tests/build | Pending on target machine |
+| Filesystem, process, terminal and system tools | Implemented | Rust tests and lint | Permission/behavior checks on target machine pending |
+| Sway / Wayland desktop | Implemented with capability detection | Rust tests and Arch build | SwayFX/Wayland interaction pending |
+| AT-SPI2 | Tree, info, actions, focus and text operations implemented | Rust compile/tests | Real accessible application session pending |
+| Firefox | Extension, Native Messaging host and correlated browser tools implemented | Bridge tests and JS syntax checks | Real Firefox profile test pending |
+| Cloudflare relay and MCP | Worker, Durable Object, outbound daemon bridge and dispatcher implemented | Worker tests/typecheck and Rust tests | Deployed Worker plus external MCP client test pending |
+| Tauri dashboard and tray | Implemented | Arch workspace build | Real graphical session/tray test pending |
+| Security | Restricted-by-default mode and local trusted-mode switch implemented | Config, registry and Rust tests | Threat review and per-client authorization still pending |
+
+The **restricted** policy blocks mutating actions, but read-only tools can still expose user-readable files, browser page contents and UI text. Treat the relay credential as sensitive.
+
+
 ## 1. Feature status vocabulary
 
 - **Planned:** approved or proposed but not implemented.
