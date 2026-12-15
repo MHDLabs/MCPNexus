@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use mcpnexus_core::{AppConfig, AppPaths, IpcAction, request, run_daemon};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     fs,
     io::{self, Write},
@@ -133,8 +133,8 @@ async fn main() -> Result<()> {
             }
         },
         Commands::Mcp { command } => match command {
-            McpCommands::Status => bail!("The MCP endpoint is not implemented yet."),
-            McpCommands::Clients => bail!("MCP client tracking is not implemented yet."),
+            McpCommands::Status => mcp_status(&paths).await?,
+            McpCommands::Clients => mcp_clients(&paths).await?,
         },
         Commands::Config { command } => match command {
             ConfigCommands::Show => {
@@ -413,5 +413,55 @@ async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
 
     println!("Cloudflare Worker deployed and relay secret uploaded.");
     println!("Configure the Worker base URL with mhd-mcp config edit if it is not already set.");
+    Ok(())
+}
+
+
+async fn cloudflare_health(paths: &AppPaths) -> Result<Value> {
+    let config = AppConfig::load(paths)?;
+    let Some(endpoint) = config.cloudflare.endpoint.as_deref() else {
+        return Ok(json!({"configured":false,"error":"Worker URL is not configured"}));
+    };
+    let url = format!("{}/health", endpoint.trim_end_matches('/'));
+    let output = tokio::process::Command::new("curl")
+        .args(["--fail","--silent","--show-error","--max-time","10",&url])
+        .output()
+        .await
+        .context("curl is required to query Cloudflare relay status")?;
+    if !output.status.success() {
+        return Ok(json!({"configured":true,"reachable":false,"error":String::from_utf8_lossy(&output.stderr).trim()}));
+    }
+    let health: Value = serde_json::from_slice(&output.stdout)
+        .context("Cloudflare health endpoint returned invalid JSON")?;
+    Ok(json!({"configured":true,"reachable":true,"endpoint":endpoint,"health":health}))
+}
+
+async fn mcp_status(paths: &AppPaths) -> Result<()> {
+    let daemon = match request(&paths.socket_file, IpcAction::Status).await {
+        Ok(response) if response.ok => response.data.unwrap_or(Value::Null),
+        Ok(response) => json!({"service":"error","error":response.error}),
+        Err(error) => json!({"service":"offline","error":error}),
+    };
+    let cloudflare = cloudflare_health(paths).await?;
+    let result = json!({
+        "mcp_endpoint":AppConfig::load(paths)?.cloudflare.endpoint,
+        "daemon":daemon,
+        "cloudflare":cloudflare,
+        "transport":"Cloudflare Worker Streamable HTTP -> Durable Object -> local outbound WebSocket",
+    });
+    println!("{}",serde_json::to_string_pretty(&result)?);
+    Ok(())
+}
+
+async fn mcp_clients(paths: &AppPaths) -> Result<()> {
+    let health = cloudflare_health(paths).await?;
+    let result = json!({
+        "transport_sessions":"stateless",
+        "persistent_client_identity_tracking":false,
+        "active_requests":health.pointer("/health/active_requests").cloned().unwrap_or(Value::Null),
+        "relay":health,
+        "note":"The current Streamable HTTP transport does not maintain named client sessions. Active in-flight requests are reported by the relay when available."
+    });
+    println!("{}",serde_json::to_string_pretty(&result)?);
     Ok(())
 }

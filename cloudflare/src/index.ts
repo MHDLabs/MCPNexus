@@ -109,8 +109,15 @@ export class Relay {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      const connected = this.state.getWebSockets().some((socket) => socket.readyState === WebSocket.OPEN);
-      return Response.json({ service: "mcpnexus-relay", local_daemon: connected ? "online" : "offline" });
+      const sockets = this.state.getWebSockets();
+      const connected = sockets.some((socket) => socket.readyState === WebSocket.OPEN);
+      const attachment = connected ? sockets.find((socket) => socket.readyState === WebSocket.OPEN)?.deserializeAttachment() as { connected_at?: number } | null : null;
+      return Response.json({
+        service: "mcpnexus-relay",
+        local_daemon: connected ? "online" : "offline",
+        active_requests: this.pending.size,
+        connected_at: attachment?.connected_at ?? null,
+      });
     }
 
     if (url.pathname === "/connect") {

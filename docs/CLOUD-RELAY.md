@@ -135,3 +135,8 @@ The protocol reference used during this planning pass is the MCP specification r
 The Worker implementation must follow the exact revision selected and pinned when the MCP milestone begins. Do not copy examples written for an older revision without checking their transport behavior. See [Technical References](REFERENCES.md).
 
 Cloudflare Durable Object WebSocket Hibernation is relevant when the Durable Object accepts the local bridge connection as a WebSocket server. The local computer remains the connection initiator; the Durable Object must not be designed as the side that opens an outbound socket to the local computer.
+
+
+## Operational health fields
+
+The public `/health` endpoint reports whether a local daemon WebSocket is online, the connection timestamp when available, and the number of currently pending MCP requests. It does not identify individual HTTP clients: the configured Streamable HTTP mode is stateless. The CLI's `mcp clients` command reports this distinction rather than fabricating client identities.

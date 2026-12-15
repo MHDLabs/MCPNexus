@@ -142,3 +142,11 @@ A headless installation must be able to:
 - Stop and restart the service.
 
 No Tauri runtime, webview, display server, or mouse interaction may be required for these flows.
+
+
+## MCP commands
+
+- `mhd-mcp mcp status` reports the local daemon, configured endpoint and Cloudflare relay health.
+- `mhd-mcp mcp clients` reports relay in-flight requests where available. The selected Streamable HTTP transport is stateless, so it does not claim to maintain named persistent client sessions.
+
+The relay health endpoint is public and contains operational status only; it does not expose the authentication token.
