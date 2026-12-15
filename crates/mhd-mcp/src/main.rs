@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use mcpnexus_core::{AppConfig, AppPaths, IpcAction, request, run_daemon};
+use mcpnexus_core::{AppConfig, AppPaths, IpcAction, SecurityMode, request, run_daemon};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -42,6 +42,10 @@ enum Commands {
         #[command(subcommand)]
         command: ToolCommands,
     },
+    Security {
+        #[command(subcommand)]
+        command: SecurityCommands,
+    },
     Mcp {
         #[command(subcommand)]
         command: McpCommands,
@@ -59,6 +63,14 @@ enum CloudflareCommands {
     Setup,
     Status,
     Deploy,
+}
+#[derive(Subcommand)]
+enum SecurityCommands {
+    Status,
+    /// Enable all registered remote-control actions after explicit confirmation.
+    Trust,
+    /// Disable mutating remote-control actions immediately.
+    Restrict,
 }
 #[derive(Subcommand)]
 enum ToolCommands {
@@ -108,6 +120,7 @@ async fn main() -> Result<()> {
             CloudflareCommands::Status => cloudflare_status(&paths).await?,
             CloudflareCommands::Deploy => cloudflare_deploy(&paths).await?,
         },
+        Commands::Security { command } => security_command(&paths, command).await?,
         Commands::Tools { command } => match command {
             ToolCommands::List => print_response(&paths, IpcAction::ToolsList).await?,
             ToolCommands::Info { name } => {
@@ -605,5 +618,69 @@ mod native_host_tests {
         let (mut writer, mut reader) = tokio::io::duplex(8);
         writer.write_all(&u32::MAX.to_le_bytes()).await.unwrap();
         assert!(read_native_message(&mut reader).await.is_err());
+    }
+}
+
+
+async fn security_command(paths: &AppPaths, command: SecurityCommands) -> Result<()> {
+    match command {
+        SecurityCommands::Status => {
+            if print_response(paths, IpcAction::SecurityStatus).await.is_ok() {
+                return Ok(());
+            }
+            let config = AppConfig::load(paths)?;
+            println!(
+                "Remote-control mode: {}",
+                config.security.mode.as_str()
+            );
+            Ok(())
+        }
+        SecurityCommands::Trust => {
+            println!(
+                "Trusted mode allows the remote MCP client to modify files, run local commands,                  manage services and control desktop/browser applications."
+            );
+            print!("Type TRUST to enable it: ");
+            io::stdout().flush()?;
+            let mut confirmation = String::new();
+            io::stdin().read_line(&mut confirmation)?;
+            if confirmation.trim() != "TRUST" {
+                bail!("trusted mode was not enabled");
+            }
+            set_security_mode(paths, SecurityMode::Trusted).await
+        }
+        SecurityCommands::Restrict => {
+            set_security_mode(paths, SecurityMode::Restricted).await
+        }
+    }
+}
+
+async fn set_security_mode(paths: &AppPaths, mode: SecurityMode) -> Result<()> {
+    match request(
+        &paths.socket_file,
+        IpcAction::SecuritySetMode { mode },
+    )
+    .await
+    {
+        Ok(response) if response.ok => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&response.data.unwrap_or(Value::Null))?
+            );
+            Ok(())
+        }
+        Ok(response) => bail!(
+            "{}",
+            response.error.unwrap_or_else(|| "security policy update failed".into())
+        ),
+        Err(_) => {
+            let mut config = AppConfig::load(paths)?;
+            config.security.mode = mode;
+            config.save(paths)?;
+            println!(
+                "Saved {} mode. It will take effect when the daemon starts.",
+                mode.as_str()
+            );
+            Ok(())
+        }
     }
 }
