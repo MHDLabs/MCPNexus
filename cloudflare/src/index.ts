@@ -73,8 +73,21 @@ export default {
     const modernVersion = payload.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
     if (modernVersion === MODERN_VERSION) {
       const protocolHeader = request.headers.get("MCP-Protocol-Version");
-      if (protocolHeader !== MODERN_VERSION) {
-        return jsonError(payload.id ?? null, -32020, "MCP-Protocol-Version does not match request metadata", 400);
+      const methodHeader = request.headers.get("Mcp-Method");
+      if (protocolHeader !== MODERN_VERSION || methodHeader !== payload.method) {
+        return jsonError(payload.id ?? null, -32020, "MCP request metadata headers do not match the JSON-RPC request", 400);
+      }
+      const expectedName = payload.method === "tools/call" || payload.method === "prompts/get"
+        ? payload.params?.name
+        : payload.method === "resources/read"
+          ? payload.params?.uri
+          : undefined;
+      if (expectedName !== undefined) {
+        const nameHeader = request.headers.get("Mcp-Name");
+        const decodedName = nameHeader === null ? null : decodeMcpHeaderValue(nameHeader);
+        if (typeof expectedName !== "string" || decodedName !== expectedName) {
+          return jsonError(payload.id ?? null, -32020, "Mcp-Name does not match the request parameters", 400);
+        }
       }
     } else if (payload.method === "initialize") {
       if (payload.params?.protocolVersion !== LEGACY_VERSION) {
@@ -239,6 +252,7 @@ interface JsonRpcRequest {
   params?: {
     protocolVersion?: string;
     name?: string;
+    uri?: string;
     _meta?: Record<string, unknown>;
   };
 }
@@ -280,6 +294,19 @@ async function readRequestBody(request: Request, maxBytes: number): Promise<stri
     offset += chunk.byteLength;
   }
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+}
+
+function decodeMcpHeaderValue(value: string): string | null {
+  if (!value.startsWith("=?base64?")) return value;
+  if (!value.endsWith("?=")) return null;
+  try {
+    const encoded = value.slice(9, -2);
+    const binary = atob(encoded);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+  } catch {
+    return null;
+  }
 }
 
 function validOrigin(request: Request, endpoint: URL): boolean {
