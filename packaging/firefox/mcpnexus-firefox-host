@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/mhd-mcp native-host
