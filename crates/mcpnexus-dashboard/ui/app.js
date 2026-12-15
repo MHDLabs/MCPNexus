@@ -65,6 +65,19 @@ async function renderCloudflare() {
       <article class="card full"><h2>Health response</h2><pre class="pre">${esc(health ? JSON.stringify(health,null,2) : "Relay health is unavailable. Configure the endpoint and deploy the Worker.")}</pre></article>
     </div>`;
 }
+async function renderFirefox() {
+  let status = {};
+  try { status = await call("tool_call",{name:"firefox_status",arguments:{}}); } catch {}
+  const ready = Boolean(status.extension_ready);
+  content.innerHTML = `
+    <div class="grid">
+      <article class="card wide"><div class="row"><h2>FIREFOX BRIDGE</h2><span class="status ${ready ? "" : "offline"}">${ready ? "Connected" : "Disconnected"}</span></div><div class="metric">${ready ? "Extension is ready" : "Waiting for Firefox"}</div><div class="muted">Install the MCPNexus Firefox extension and keep its Native Messaging host connected to the local daemon.</div></article>
+      ${card("PENDING REQUESTS",status.pending_requests ?? 0,"Correlated browser operations")}
+      <article class="card full"><h2>Browser tabs</h2><div class="actions">${button("List tabs","firefox-tabs","primary")}</div><div class="field"><label>Tab ID</label><input id="firefox-tab-id" class="input" type="number" min="1" placeholder="Firefox tab ID"></div><div class="field"><label>Navigate URL</label><input id="firefox-url" class="input" placeholder="https://example.com"></div><div class="actions">${button("Activate","firefox-activate")}${button("Navigate","firefox-navigate")}${button("Close tab","firefox-close","danger")}${button("Read page","firefox-read")}</div></article>
+      <article class="card full"><h2>Page interaction</h2><div class="field"><label>CSS selector</label><input id="firefox-selector" class="input" placeholder="button.submit"></div><div class="field"><label>Text / form value</label><input id="firefox-value" class="input" placeholder="Text to match or value to fill"></div><div class="actions">${button("Click element","firefox-click")}${button("Fill form control","firefox-fill")}</div><pre id="firefox-result" class="pre" hidden></pre></article>
+      <article class="card full"><h2>Native host status</h2><pre class="pre">${esc(JSON.stringify(status,null,2))}</pre></article>
+    </div>`;
+}
 async function renderLogs() {
   const result = await call("get_logs",{lines:300});
   content.innerHTML = `<div class="section-head"><h2>Runtime logs</h2>${button("Refresh","refresh")}</div><pre class="pre">${esc((result.lines ?? []).join("\n") || "No log entries yet.")}</pre>`;
@@ -79,7 +92,6 @@ async function renderDesktop() {
 }
 async function renderPlaceholder(page) {
   const copy = {
-    firefox:"Firefox WebExtension and Native Messaging integration are not implemented yet. This page will show the real browser connection state when that engine is added.",
     terminal:"Managed terminal sessions are available through MCP tools. Use the MCP Tools page to inspect and invoke terminal_start, terminal_read, terminal_send_input and terminal_stop."
   };
   if(page === "connections") {
@@ -101,6 +113,7 @@ async function render(page = currentPage) {
     else if(page === "logs") await renderLogs();
     else if(page === "settings") await renderSettings();
     else if(page === "desktop") await renderDesktop();
+    else if(page === "firefox") await renderFirefox();
     else await renderPlaceholder(page);
   } catch(error) {
     content.innerHTML = `<div class="empty">${esc(error)}</div>`;
@@ -124,6 +137,33 @@ content.addEventListener("click",async event=>{
     try { notify(await call(cmd)); await render(); } catch {}
   }
   if(target.dataset.action==="refresh") render();
+  if(target.dataset.action?.startsWith("firefox-")) {
+    const action=target.dataset.action;
+    const tabId=Number(document.querySelector("#firefox-tab-id")?.value);
+    const selector=document.querySelector("#firefox-selector")?.value ?? "";
+    const value=document.querySelector("#firefox-value")?.value ?? "";
+    const url=document.querySelector("#firefox-url")?.value ?? "";
+    const actions={
+      "firefox-tabs":["firefox_tabs_list",{}],
+      "firefox-activate":["firefox_tab_activate",{tab_id:tabId}],
+      "firefox-navigate":["firefox_tab_navigate",{tab_id:tabId,url}],
+      "firefox-close":["firefox_tab_close",{tab_id:tabId}],
+      "firefox-read":["firefox_page_read",{tab_id:tabId}],
+      "firefox-click":["firefox_element_click",{tab_id:tabId,selector,text:value}],
+      "firefox-fill":["firefox_form_fill",{tab_id:tabId,selector,value}]
+    };
+    const [name,args]=actions[action];
+    try {
+      const result=await call("tool_call",{name,arguments:args});
+      const output=document.querySelector("#firefox-result");
+      output.hidden=false;
+      output.textContent=JSON.stringify(result,null,2);
+    } catch(error) {
+      const output=document.querySelector("#firefox-result");
+      output.hidden=false;
+      output.textContent=String(error);
+    }
+  }
   if(target.dataset.action==="deploy") { try { notify(await call("cloudflare_deploy")); await renderCloudflare(); } catch {} }
   if(target.dataset.action==="save-endpoint") {
     const endpoint=document.querySelector("#worker-endpoint").value.trim();
