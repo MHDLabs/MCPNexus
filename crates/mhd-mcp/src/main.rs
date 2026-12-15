@@ -115,6 +115,10 @@ async fn main() -> Result<()> {
                 )
                 .await?
             }
+            ToolCommands::Call { name, arguments } => {
+                let arguments = serde_json::from_str(&arguments)?;
+                print_response(&paths, IpcAction::ToolCall { name, arguments }).await?
+            }
         },
         Commands::Mcp { command } => match command {
             McpCommands::Status => bail!("The MCP endpoint is not implemented yet."),
