@@ -87,8 +87,16 @@ async function renderSettings() {
   content.innerHTML = `<article class="card full"><h2>Local configuration</h2><div class="muted">Sensitive values are masked before the configuration is returned to the dashboard.</div><pre class="pre" style="margin-top:14px">${esc(config)}</pre></article><article class="card full" style="margin-top:14px"><h2>Runtime management</h2><div class="actions">${button("Start","start","primary")}${button("Stop","stop","danger")}${button("Restart","restart")}</div></article>`;
 }
 async function renderDesktop() {
-  let result; try { result = await call("tool_call",{name:"desktop_capabilities",arguments:{}}); } catch {}
-  content.innerHTML = `<article class="card full"><h2>Sway / Wayland capabilities</h2><pre class="pre">${esc(result ? JSON.stringify(result,null,2) : "No active Sway session or capability detection is unavailable.")}</pre></article>`;
+  let result, accessibility;
+  try { result = await call("tool_call",{name:"desktop_capabilities",arguments:{}}); } catch {}
+  try { accessibility = await call("tool_call",{name:"accessibility_status",arguments:{}}); } catch {}
+  const a11yReady = Boolean(accessibility?.available);
+  content.innerHTML = `
+    <div class="grid">
+      <article class="card full"><h2>Sway / Wayland capabilities</h2><pre class="pre">${esc(result ? JSON.stringify(result,null,2) : "No active Sway session or capability detection is unavailable.")}</pre></article>
+      <article class="card wide"><div class="row"><h2>AT-SPI2 ACCESSIBILITY</h2><span class="status ${a11yReady ? "" : "offline"}">${a11yReady ? "Available" : "Unavailable"}</span></div><div class="muted">${esc(accessibility?.error ?? "Semantic UI tree and actions are available when applications expose AT-SPI interfaces.")}</div><div class="actions">${button("Read accessibility tree","accessibility-tree","primary")}</div></article>
+      <article class="card full"><h2>Accessible element</h2><div class="field"><label>Element ID (bus|object-path)</label><input id="accessibility-element-id" class="input" placeholder=":1.42|/org/example/button"></div><div class="field"><label>Action name</label><input id="accessibility-action-name" class="input" placeholder="click"></div><div class="field"><label>Text to set</label><textarea id="accessibility-text" class="textarea" rows="2"></textarea></div><div class="actions">${button("Inspect","accessibility-info")}${button("Focus","accessibility-focus")}${button("Read text","accessibility-read")}${button("Invoke action","accessibility-action")}${button("Set text","accessibility-set","primary")}</div><pre id="accessibility-result" class="pre" hidden></pre></article>
+    </div>`;
 }
 async function renderTerminal() {
   const data = await call("tool_call",{name:"terminal_list",arguments:{}});
@@ -169,6 +177,31 @@ content.addEventListener("click",async event=>{
     try { notify(await call(cmd)); await render(); } catch {}
   }
   if(target.dataset.action==="refresh") render();
+  if(target.dataset.action?.startsWith("accessibility-")) {
+    const action=target.dataset.action;
+    const elementId=document.querySelector("#accessibility-element-id")?.value ?? "";
+    const actionName=document.querySelector("#accessibility-action-name")?.value ?? "";
+    const textValue=document.querySelector("#accessibility-text")?.value ?? "";
+    const actions={
+      "accessibility-tree":["accessibility_tree",{max_depth:8,max_nodes:200}],
+      "accessibility-info":["accessibility_element_info",{element_id:elementId}],
+      "accessibility-focus":["accessibility_focus",{element_id:elementId}],
+      "accessibility-read":["accessibility_read_text",{element_id:elementId}],
+      "accessibility-action":["accessibility_action",{element_id:elementId,action:actionName}],
+      "accessibility-set":["accessibility_set_text",{element_id:elementId,text:textValue}]
+    };
+    const [name,args]=actions[action];
+    try {
+      const result=await call("tool_call",{name,arguments:args});
+      const output=document.querySelector("#accessibility-result");
+      output.hidden=false;
+      output.textContent=JSON.stringify(result,null,2);
+    } catch(error) {
+      const output=document.querySelector("#accessibility-result");
+      output.hidden=false;
+      output.textContent=String(error);
+    }
+  }
   if(target.dataset.action==="terminal-refresh") { try { await renderTerminal(); } catch {} }
   if(target.dataset.action==="terminal-start") {
     const command=document.querySelector("#terminal-command")?.value.trim();
