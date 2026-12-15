@@ -43,10 +43,21 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     info!(event = "daemon_started", socket = %paths.socket_file.display(), version = crate::VERSION);
 
     let mut stop = shutdown.subscribe();
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let ctrl_c = tokio::signal::ctrl_c();
+    tokio::pin!(ctrl_c);
     loop {
         tokio::select! {
             changed = stop.changed() => {
                 if changed.is_err() || *stop.borrow() { break; }
+            }
+            _ = &mut ctrl_c => {
+                info!(event = "daemon_signal", signal = "SIGINT");
+                break;
+            }
+            _ = terminate.recv() => {
+                info!(event = "daemon_signal", signal = "SIGTERM");
+                break;
             }
             accepted = listener.accept() => match accepted {
                 Ok((stream, _)) => {
