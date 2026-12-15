@@ -3,6 +3,8 @@ export interface Env {
   MCPNEXUS_AUTH_TOKEN: string;
 }
 
+const MAX_MCP_REQUEST_BYTES = 2 * 1024 * 1024;
+
 const MODERN_VERSION = "2026-07-28";
 const LEGACY_VERSION = "2025-11-25";
 
@@ -26,6 +28,7 @@ export default {
 
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
     if (!authorized(request, env)) return new Response("Unauthorized", { status: 401 });
+    if (!validOrigin(request, url)) return new Response("Origin is not allowed", { status: 403 });
     if (request.method !== "POST") {
       return new Response("Method not allowed", {
         status: 405,
@@ -36,9 +39,30 @@ export default {
       return new Response("Content-Type must be application/json", { status: 415 });
     }
 
+    const contentLength = request.headers.get("content-length");
+    if (contentLength !== null) {
+      const declaredLength = Number(contentLength);
+      if (!Number.isSafeInteger(declaredLength) || declaredLength < 0) {
+        return jsonError(null, -32600, "Invalid Content-Length", 400);
+      }
+      if (declaredLength > MAX_MCP_REQUEST_BYTES) {
+        return new Response("MCP request body exceeds the 2 MiB limit", { status: 413 });
+      }
+    }
+
+    let bodyText: string;
+    try {
+      bodyText = await readRequestBody(request, MAX_MCP_REQUEST_BYTES);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
+        return new Response("MCP request body exceeds the 2 MiB limit", { status: 413 });
+      }
+      return jsonError(null, -32700, "Invalid or unreadable JSON body", 400);
+    }
+
     let payload: JsonRpcRequest;
     try {
-      payload = await request.json() as JsonRpcRequest;
+      payload = JSON.parse(bodyText) as JsonRpcRequest;
     } catch {
       return jsonError(null, -32700, "Invalid JSON", 400);
     }
@@ -230,6 +254,50 @@ interface RelayResponse {
   type: string;
   request_id?: string;
   payload?: unknown;
+}
+
+class PayloadTooLargeError extends Error {}
+
+async function readRequestBody(request: Request, maxBytes: number): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new PayloadTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+function validOrigin(request: Request, endpoint: URL): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === null) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.origin === endpoint.origin && parsed.pathname === "/" && !parsed.search && !parsed.hash;
+  } catch {
+    return false;
+  }
 }
 
 function authorized(request: Request, env: Env): boolean {

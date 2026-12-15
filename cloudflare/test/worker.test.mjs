@@ -96,6 +96,41 @@ test("MCP rejects an incomplete Accept header", async () => {
   assert.equal(onlyEvents.status, 406);
 });
 
+test("MCP rejects foreign or malformed Origin headers", async () => {
+  const payload = {
+    jsonrpc: "2.0",
+    id: "origin-check",
+    method: "initialize",
+    params: { protocolVersion: "2025-11-25" },
+  };
+  const foreign = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders({ origin: "https://attacker.example" }),
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(foreign.status, 403);
+
+  const sameOrigin = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders({ origin: "https://mcpnexus.test" }),
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(sameOrigin.status, 200);
+});
+
+test("MCP rejects request bodies larger than 2 MiB", async () => {
+  const payload = JSON.stringify({
+    jsonrpc: "2.0",
+    id: "large",
+    method: "initialize",
+    params: { protocolVersion: "2025-11-25" },
+    data: "x".repeat(2 * 1024 * 1024),
+  });
+  const response = await worker.fetch(request("/mcp", {
+    headers: legacyHeaders(),
+    body: payload,
+  }), env);
+  assert.equal(response.status, 413);
+});
+
 test("legacy initialize is forwarded and returns the MCP response", async () => {
   dispatched = [];
   const payload = {
