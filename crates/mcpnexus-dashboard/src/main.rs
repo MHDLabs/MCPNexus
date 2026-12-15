@@ -20,7 +20,9 @@ async fn ipc(action: IpcAction) -> Result<Value, String> {
 
 fn ensure_ok(response: IpcResponse) -> Result<Value, String> {
     if !response.ok {
-        return Err(response.error.unwrap_or_else(|| "daemon request failed".into()));
+        return Err(response
+            .error
+            .unwrap_or_else(|| "daemon request failed".into()));
     }
     Ok(response.data.unwrap_or(Value::Null))
 }
@@ -65,7 +67,10 @@ async fn tool_call(name: String, arguments: Value) -> Result<Value, String> {
 
 #[tauri::command]
 async fn get_logs(lines: usize) -> Result<Value, String> {
-    ipc(IpcAction::Logs { lines: lines.clamp(1, 500) }).await
+    ipc(IpcAction::Logs {
+        lines: lines.clamp(1, 500),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -104,7 +109,12 @@ fn cloudflare_configure(endpoint: String) -> Result<String, String> {
     let paths = paths()?;
     let mut config = AppConfig::load(&paths).map_err(|error| error.to_string())?;
     config.cloudflare.endpoint = Some(endpoint.trim_end_matches('/').to_owned());
-    if config.cloudflare.auth_token.as_deref().is_none_or(str::is_empty) {
+    if config
+        .cloudflare
+        .auth_token
+        .as_deref()
+        .is_none_or(str::is_empty)
+    {
         config.cloudflare.auth_token = Some(uuid::Uuid::new_v4().simple().to_string());
     }
     config.save(&paths).map_err(|error| error.to_string())?;
