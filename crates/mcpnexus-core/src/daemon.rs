@@ -465,7 +465,12 @@ mod tests {
         drop(reader);
         handler.await.unwrap().unwrap();
         assert_eq!(
-            registry.lock().await.get("firefox_tabs_list").unwrap().state,
+            registry
+                .lock()
+                .await
+                .get("firefox_tabs_list")
+                .unwrap()
+                .state,
             ToolState::Unavailable
         );
     }
