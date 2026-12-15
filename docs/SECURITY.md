@@ -8,8 +8,8 @@ MCPNexus runs tools with the permissions of the logged-in local user. A cloud MC
 
 ## Current protections
 
-- The Worker requires an exact Bearer token for both `/mcp` and `/connect`.
-- The token is generated locally by the CLI and uploaded as a Wrangler Worker secret.
+- The Worker requires separate Bearer credentials: `MCPNEXUS_CLIENT_TOKEN` for `/mcp` and `MCPNEXUS_RELAY_TOKEN` for `/connect`. The daemon-only relay credential cannot be used to call tools, and the MCP client credential cannot replace the daemon connection.
+- Both credentials are generated locally by the CLI and uploaded as separate Wrangler Worker secrets.
 - The local config file is restricted to mode `0600`; app config/data/log/runtime directories are restricted to `0700` on Unix.
 - `mhd-mcp config show` masks the stored relay token.
 - The local relay bridge initiates an outbound TLS WebSocket connection for HTTPS Worker endpoints.
@@ -21,7 +21,7 @@ MCPNexus runs tools with the permissions of the logged-in local user. A cloud MC
 
 The current MVP does not yet provide:
 
-- Per-client identities, separate credentials, revocation or scoped tokens.
+- Per-client identities, independent client credentials, revocation or scoped tokens. The current MCP client credential is shared by all clients that use it.
 - Per-tool allowlists, filesystem root restrictions or command allowlists.
 - Interactive approval for destructive or sensitive operations.
 - A sandbox around terminal commands or child processes.

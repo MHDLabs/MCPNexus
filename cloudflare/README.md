@@ -9,7 +9,7 @@ This Worker and Durable Object are deployed into **your own Cloudflare account**
 3. From this directory, install the development dependencies: `npm install`.
 4. Generate a long random relay token and store it as a Worker secret:
 
-   `npx wrangler secret put MCPNEXUS_AUTH_TOKEN`
+   `npx wrangler secret put MCPNEXUS_RELAY_TOKEN and MCPNEXUS_CLIENT_TOKEN`
 
 5. Deploy your Worker and Durable Object:
 
