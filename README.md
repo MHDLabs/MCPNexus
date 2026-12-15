@@ -8,9 +8,9 @@ MCPNexus connects cloud-based AI agents to a user's real computer. AI reasoning 
 
 ## Project status
 
-**Scope approved — implementation not started.**
+**Scope approved — implementation in progress.**
 
-The product scope and initial platform have been approved. The repository is still documentation-only: no application source code or working runtime has been delivered yet. Every capability described here is a target until its implementation and acceptance checks are complete.
+The first Rust workspace, shared Core foundation, Unix-socket IPC, daemon skeleton, Tool Registry and Clap CLI have been committed. This foundation has not yet been built or tested in a live development environment. Local engines, MCP transport, Cloudflare relay, Firefox integration and the Tauri dashboard remain in progress/planned until implemented and verified.
 
 ## Product direction
 
