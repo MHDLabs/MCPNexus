@@ -21,6 +21,7 @@ use tokio::{
 use uuid::Uuid;
 
 const MAX_SESSION_BUFFER: usize = 1_048_576;
+const MAX_TERMINAL_SESSIONS: usize = 8;
 
 struct TerminalSession {
     pid: u32,
@@ -37,6 +38,12 @@ pub struct TerminalManager {
 
 impl TerminalManager {
     pub async fn start(&self, args: &Value) -> Result<Value, String> {
+        let mut sessions = self.sessions.lock().await;
+        if sessions.len() >= MAX_TERMINAL_SESSIONS {
+            return Err(format!(
+                "terminal session limit reached ({MAX_TERMINAL_SESSIONS}); close an existing session first"
+            ));
+        }
         let program = required_string(args, "command")?;
         let arguments = args
             .get("args")
@@ -98,7 +105,7 @@ impl TerminalManager {
             exit_status,
             running,
         });
-        self.sessions.lock().await.insert(id.clone(), session);
+        sessions.insert(id.clone(), session);
         Ok(json!({"session_id":id,"pid":pid,"state":"running"}))
     }
 
@@ -719,6 +726,24 @@ mod tests {
         .unwrap();
         assert_eq!(result["success"], true);
         assert_eq!(result["stdout"], "mcpnexus");
+    }
+
+    #[tokio::test]
+    async fn terminal_manager_enforces_a_bounded_session_count() {
+        let manager = TerminalManager::default();
+        let mut session_ids = Vec::new();
+        for _ in 0..MAX_TERMINAL_SESSIONS {
+            let started = manager.start(&json!({"command":"cat"})).await.unwrap();
+            session_ids.push(started["session_id"].as_str().unwrap().to_owned());
+        }
+        let overflow = manager.start(&json!({"command":"cat"})).await.unwrap_err();
+        assert!(overflow.contains("terminal session limit reached"));
+        for session_id in session_ids {
+            manager
+                .close(&json!({"session_id":session_id}))
+                .await
+                .unwrap();
+        }
     }
 
     #[tokio::test]
