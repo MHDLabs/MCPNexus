@@ -532,6 +532,19 @@ mod tests {
     }
 
     #[test]
+    fn registry_defaults_to_restricted_mutation_policy() {
+        let registry = ToolRegistry::new(&[]);
+        assert_eq!(
+            registry.get("files_write").unwrap().state,
+            ToolState::Unavailable
+        );
+        assert_eq!(
+            registry.get("files_read").unwrap().state,
+            ToolState::Available
+        );
+    }
+
+    #[test]
     fn restricted_mode_blocks_mutating_tools() {
         let mut registry = ToolRegistry::new(&[]);
         registry.security_mode = SecurityMode::Restricted;
