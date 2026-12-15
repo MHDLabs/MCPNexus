@@ -50,7 +50,7 @@ pub async fn handle(
         )),
         "initialize" => initialize(&params),
         "tools/list" => Ok(tools_list(registry, modern)),
-        "tools/call" => call_tool(&params, registry, terminals).await,
+        "tools/call" => call_tool(&params, registry, terminals, firefox).await,
         _ => return Some(rpc_error(id, -32601, format!("method not found: {method}"))),
     };
 
@@ -112,6 +112,7 @@ async fn call_tool(
     params: &Value,
     registry: &ToolRegistry,
     terminals: &TerminalManager,
+    firefox: &crate::firefox::FirefoxManager,
 ) -> Result<Value, (i64, String)> {
     let name = params
         .get("name")
@@ -173,10 +174,11 @@ mod tests {
     async fn modern_discovery_advertises_supported_revisions() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
         let response = handle(json!({
             "jsonrpc":"2.0","id":1,"method":"server/discover",
             "params":{"_meta":{"io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION}}
-        }), &registry, &terminals).await.unwrap();
+        }), &registry, &terminals, &firefox).await.unwrap();
         assert_eq!(
             response["result"]["protocolVersions"][0],
             MODERN_PROTOCOL_VERSION
@@ -187,6 +189,7 @@ mod tests {
     async fn legacy_initialize_returns_handshake_capabilities() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
         let response = handle(
             json!({
                 "jsonrpc":"2.0","id":"init","method":"initialize",
@@ -194,6 +197,7 @@ mod tests {
             }),
             &registry,
             &terminals,
+            &firefox,
         )
         .await
         .unwrap();
@@ -208,10 +212,12 @@ mod tests {
     async fn notifications_do_not_receive_responses() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
         let response = handle(
             json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
             &registry,
             &terminals,
+            &firefox,
         )
         .await;
         assert!(response.is_none());
@@ -239,6 +245,7 @@ mod tests {
     async fn tools_call_executes_through_the_shared_registry() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
+        let firefox = crate::firefox::FirefoxManager::default();
         let response = handle(
             json!({
                 "jsonrpc":"2.0",
@@ -248,6 +255,7 @@ mod tests {
             }),
             &registry,
             &terminals,
+            &firefox,
         )
         .await
         .unwrap();
