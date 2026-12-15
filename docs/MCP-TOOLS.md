@@ -12,6 +12,10 @@ Tools may be in one of three states:
 
 Disabled and unavailable tools are omitted from MCP discovery. Mutating tools are unavailable by default in restricted mode; a local user must explicitly enable trusted mode with `mhd-mcp security trust`. The daemon detects Sway IPC, Wayland, grim, wtype, ydotool, AT-SPI2 and the ydotool daemon socket at startup. Scroll is separately gated on the installed ydotool exposing `mousemove --wheel`. Restart the daemon after changing desktop-session environment variables or helper availability.
 
+## MCP protocol compatibility
+
+The HTTP relay supports both the stateless `2026-07-28` protocol and the legacy `2025-11-25` initialization flow. Modern requests must carry `io.modelcontextprotocol/protocolVersion` and object-valued `io.modelcontextprotocol/clientCapabilities` in `params._meta`; the Worker validates `MCP-Protocol-Version`, `Mcp-Method` and, for tool calls, `Mcp-Name`. Modern discovery returns `supportedVersions`, cache metadata and server identity in `_meta`; modern `tools/list`, `tools/call` and `ping` responses include `resultType`. Legacy initialization validates `protocolVersion`, `capabilities` and `clientInfo.name/version`.
+
 ## System
 
 | Tool | Purpose |
