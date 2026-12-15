@@ -8,7 +8,10 @@ const MAX_COMMAND_OUTPUT_BYTES: usize = 1_048_576;
 
 use std::{
     collections::{HashMap, VecDeque},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
@@ -23,7 +26,8 @@ struct TerminalSession {
     pid: u32,
     stdin: AsyncMutex<Option<ChildStdin>>,
     output: Arc<AsyncMutex<VecDeque<u8>>>,
-    exit_status: Arc<AsyncMutex<Option<Option<i32>>>>,
+    exit_status: Arc<AsyncMutex<Option<i32>>>,
+    running: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Default)]
@@ -74,13 +78,16 @@ impl TerminalManager {
             .ok_or_else(|| "terminal stderr is unavailable".to_owned())?;
         let output = Arc::new(AsyncMutex::new(VecDeque::new()));
         let exit_status = Arc::new(AsyncMutex::new(None));
+        let running = Arc::new(AtomicBool::new(true));
 
         tokio::spawn(pump_output(stdout, output.clone(), b"[stdout] "));
         tokio::spawn(pump_output(stderr, output.clone(), b"[stderr] "));
         let exit_state = exit_status.clone();
+        let running_state = running.clone();
         tokio::spawn(async move {
-            let status = child.wait().await.ok().map(|status| status.code());
-            *exit_state.lock().await = Some(status);
+            let status = child.wait().await.ok().and_then(|status| status.code());
+            *exit_state.lock().await = status;
+            running_state.store(false, Ordering::Relaxed);
         });
 
         let id = Uuid::new_v4().to_string();
@@ -89,6 +96,7 @@ impl TerminalManager {
             stdin: AsyncMutex::new(Some(stdin)),
             output,
             exit_status,
+            running,
         });
         self.sessions.lock().await.insert(id.clone(), session);
         Ok(json!({"session_id":id,"pid":pid,"state":"running"}))
@@ -101,11 +109,12 @@ impl TerminalManager {
         let bytes: Vec<u8> = output.drain(..).collect();
         drop(output);
         let exit = *session.exit_status.lock().await;
+        let running = session.running.load(Ordering::Relaxed);
         Ok(json!({
             "session_id":id,
             "output":String::from_utf8_lossy(&bytes),
-            "running":exit.is_none(),
-            "exit_code":exit.flatten(),
+            "running":running,
+            "exit_code":exit,
         }))
     }
 
@@ -131,7 +140,7 @@ impl TerminalManager {
     pub async fn stop(&self, args: &Value) -> Result<Value, String> {
         let id = required_string(args, "session_id")?;
         let session = self.get(id).await?;
-        if session.exit_status.lock().await.is_some() {
+        if !session.running.load(Ordering::Relaxed) {
             return Ok(json!({"session_id":id,"stopped":false,"state":"exited"}));
         }
         let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
@@ -146,11 +155,12 @@ impl TerminalManager {
         let mut items = Vec::new();
         for (id, session) in sessions.iter() {
             let exit = *session.exit_status.lock().await;
+            let running = session.running.load(Ordering::Relaxed);
             items.push(json!({
                 "session_id":id,
                 "pid":session.pid,
-                "running":exit.is_none(),
-                "exit_code":exit.flatten(),
+                "running":running,
+                "exit_code":exit,
             }));
         }
         json!({"sessions":items})
@@ -164,7 +174,7 @@ impl TerminalManager {
             .await
             .remove(id)
             .ok_or_else(|| format!("unknown terminal session: {id}"))?;
-        if session.exit_status.lock().await.is_none() {
+        if session.running.load(Ordering::Relaxed) {
             let _ = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
         }
         Ok(json!({"session_id":id,"closed":true}))
