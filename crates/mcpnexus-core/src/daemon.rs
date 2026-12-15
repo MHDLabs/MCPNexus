@@ -380,3 +380,86 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn firefox_host_lifecycle_and_request_correlation() {
+        let manager = FirefoxManager::default();
+        let registry = Arc::new(Mutex::new(ToolRegistry::new(&[])));
+        let (client, server) = UnixStream::pair().unwrap();
+        let handler = tokio::spawn(handle_firefox_host(
+            server,
+            manager.clone(),
+            registry.clone(),
+        ));
+        let (read, mut write) = client.into_split();
+        let mut reader = BufReader::new(read);
+        write
+            .write_all(b"{\\"type\\":\\"host_connected\\"}\\n")
+            .await
+            .unwrap();
+
+        let mut line = String::new();
+        tokio::time::timeout(Duration::from_secs(2), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).unwrap()["type"],
+            "daemon_connected"
+        );
+
+        write
+            .write_all(b"{\\"type\\":\\"ready\\"}\\n")
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if manager.status().await["extension_ready"] == true {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            registry.lock().await.get("firefox_tabs_list").unwrap().state,
+            ToolState::Available
+        );
+
+        let caller = {
+            let manager = manager.clone();
+            tokio::spawn(async move { manager.request("tabs.list", json!({})).await })
+        };
+        line.clear();
+        tokio::time::timeout(Duration::from_secs(2), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        let request: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(request["method"], "tabs.list");
+        let response = json!({
+            "type":"response",
+            "id":request["id"],
+            "payload":{"ok":true,"result":[{"id":11,"title":"MCPNexus"}]}
+        });
+        let mut response_line = serde_json::to_vec(&response).unwrap();
+        response_line.push(b'\\n');
+        write.write_all(&response_line).await.unwrap();
+        let result = caller.await.unwrap().unwrap();
+        assert_eq!(result[0]["id"], 11);
+
+        drop(write);
+        drop(reader);
+        handler.await.unwrap().unwrap();
+        assert_eq!(
+            registry.lock().await.get("firefox_tabs_list").unwrap().state,
+            ToolState::Unavailable
+        );
+    }
+}
