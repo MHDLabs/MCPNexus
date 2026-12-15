@@ -159,7 +159,7 @@ async fn connect_and_serve(
                         tokio::spawn(async move {
                             let _permit = permit;
                             let snapshot = registry.lock().await.clone();
-                            let response = mcp::handle(payload, &snapshot, &terminals)
+                            let response = mcp::handle(payload, &snapshot, &terminals, &firefox)
                                 .await
                                 .unwrap_or(Value::Null);
                             let response_frame = json!({
