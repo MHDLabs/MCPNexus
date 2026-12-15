@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MCPNexus
+Comment=Local control plane for cloud MCP clients
+Exec=mcpnexus-dashboard
+Icon=mcpnexus
+Terminal=false
+Categories=Utility;System;
+StartupNotify=true
