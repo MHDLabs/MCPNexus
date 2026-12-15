@@ -12,7 +12,7 @@ The command name **mhd-mcp** is a provisional working name from the planning sta
 
 ## 3. Command groups
 
-All commands below are planned interface proposals, not currently available commands.
+The command groups are being implemented in phases. The lifecycle, status, logs, config, and initial tools commands have source implementations. Cloudflare, MCP, and dashboard commands currently return explicit not-implemented messages until their respective milestones are delivered.
 
 | Command | Purpose |
 | --- | --- |
