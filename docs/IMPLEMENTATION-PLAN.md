@@ -55,7 +55,7 @@ Local desktop application with Overview, Cloudflare, Desktop, Firefox, Terminal,
 
 ## Current implementation progress
 
-Milestones 1–3 are in progress on `main`. The Rust workspace, shared Core, configuration, JSON-lines Unix-socket IPC, daemon, structured logging, Tool Registry and Clap CLI are committed. Initial Linux handlers cover system information/resource usage, systemd services, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot commands and managed interactive terminal sessions. GitHub Actions passes formatting, workspace tests and Clippy on Ubuntu. Runtime verification on the target Arch/SwayFX desktop remains pending because the connected development device is offline. Desktop/accessibility, Firefox, Cloudflare, MCP transport and Tauri dashboard are still outstanding.
+Milestones 1–4 are in progress on `main`. The Rust workspace, shared Core, daemon/IPC, structured logging, Tool Registry and Clap CLI are committed. Initial Linux engines cover system information/resources, systemd services, filesystem operations, process inspection/termination, one-shot commands and managed interactive terminal sessions. Initial Sway IPC covers window listing/inspection/focus/resize; grim screenshot capture and optional ydotool/wtype input helpers are wired. GitHub Actions passes formatting, workspace tests and Clippy on Ubuntu. Runtime verification on the target Arch/SwayFX desktop remains pending because the connected development device is offline. Scroll, AT-SPI, Firefox, Cloudflare, MCP transport and Tauri dashboard remain outstanding.
 
 ## Execution sequence
 
