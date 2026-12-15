@@ -90,10 +90,41 @@ async function renderDesktop() {
   let result; try { result = await call("tool_call",{name:"desktop_capabilities",arguments:{}}); } catch {}
   content.innerHTML = `<article class="card full"><h2>Sway / Wayland capabilities</h2><pre class="pre">${esc(result ? JSON.stringify(result,null,2) : "No active Sway session or capability detection is unavailable.")}</pre></article>`;
 }
+async function renderTerminal() {
+  const data = await call("tool_call",{name:"terminal_list",arguments:{}});
+  const sessions = data.sessions ?? [];
+  const sessionCards = sessions.map(session => {
+    const id = esc(session.session_id);
+    const state = session.running ? "Running" : `Exited (code ${session.exit_code ?? "unknown"})`;
+    return `
+      <article class="card full" data-terminal-session="${id}">
+        <div class="row"><h2>SESSION ${id.slice(0,8)}</h2><span class="status ${session.running ? "" : "offline"}">${state}</span></div>
+        <div class="muted">PID ${esc(session.pid)} · ${id}</div>
+        <div class="actions">
+          ${button("Read output","terminal-read")}
+          ${button("Stop","terminal-stop","danger")}
+          ${button("Close session","terminal-close")}
+        </div>
+        <pre class="pre" id="terminal-output-${id}">Output is not loaded. Select Read output.</pre>
+        <div class="field"><label>Input</label><textarea class="textarea" id="terminal-input-${id}" rows="2" placeholder="Send text to the running process, for example a command followed by Enter"></textarea></div>
+        <div class="actions">${button("Send input","terminal-send","primary")}</div>
+      </article>`;
+  }).join("");
+  content.innerHTML = `
+    <div class="grid">
+      <article class="card full">
+        <h2>Start a managed process</h2>
+        <div class="field"><label for="terminal-command">Program</label><input class="input" id="terminal-command" value="bash" autocomplete="off"></div>
+        <div class="field"><label for="terminal-args">Arguments (JSON array)</label><input class="input" id="terminal-args" value="[]" spellcheck="false"></div>
+        <div class="field"><label for="terminal-cwd">Working directory (optional)</label><input class="input" id="terminal-cwd" placeholder="/home/user/project"></div>
+        <div class="actions">${button("Start session","terminal-start","primary")}${button("Refresh sessions","terminal-refresh")}</div>
+        <div class="muted">Processes run as the logged-in user and are not sandboxed. Only start programs you trust.</div>
+      </article>
+      <article class="card full"><div class="section-head"><h2>Managed sessions</h2><span class="muted">${sessions.length} session(s)</span></div></article>
+      ${sessionCards || '<article class="card full"><div class="empty">No managed terminal sessions are active.</div></article>'}
+    </div>`;
+}
 async function renderPlaceholder(page) {
-  const copy = {
-    terminal:"Managed terminal sessions are available through MCP tools. Use the MCP Tools page to inspect and invoke terminal_start, terminal_read, terminal_send_input and terminal_stop."
-  };
   if(page === "connections") {
     let data; try { data = await call("mcp_clients"); } catch {}
     content.innerHTML = `<article class="card full"><h2>Relay connections</h2><pre class="pre">${esc(data ? JSON.stringify(data,null,2) : "Relay status unavailable.")}</pre></article>`;
@@ -114,6 +145,7 @@ async function render(page = currentPage) {
     else if(page === "settings") await renderSettings();
     else if(page === "desktop") await renderDesktop();
     else if(page === "firefox") await renderFirefox();
+    else if(page === "terminal") await renderTerminal();
     else await renderPlaceholder(page);
   } catch(error) {
     content.innerHTML = `<div class="empty">${esc(error)}</div>`;
@@ -137,6 +169,48 @@ content.addEventListener("click",async event=>{
     try { notify(await call(cmd)); await render(); } catch {}
   }
   if(target.dataset.action==="refresh") render();
+  if(target.dataset.action==="terminal-refresh") { try { await renderTerminal(); } catch {} }
+  if(target.dataset.action==="terminal-start") {
+    const command=document.querySelector("#terminal-command")?.value.trim();
+    const rawArgs=document.querySelector("#terminal-args")?.value ?? "[]";
+    const cwd=document.querySelector("#terminal-cwd")?.value.trim() ?? "";
+    try {
+      if(!command) throw new Error("Program is required.");
+      const args=JSON.parse(rawArgs);
+      if(!Array.isArray(args) || args.some(arg=>typeof arg!=="string")) throw new Error("Arguments must be a JSON array of strings.");
+      const payload={command,args};
+      if(cwd) payload.cwd=cwd;
+      const result=await call("tool_call",{name:"terminal_start",arguments:payload});
+      notify("Terminal session started: "+result.session_id);
+      await renderTerminal();
+    } catch(error) { notify(String(error),true); }
+  }
+  if(["terminal-read","terminal-send","terminal-stop","terminal-close"].includes(target.dataset.action)) {
+    const sessionId=target.closest("[data-terminal-session]")?.dataset.terminalSession;
+    if(sessionId) {
+      try {
+        if(target.dataset.action==="terminal-read") {
+          const result=await call("tool_call",{name:"terminal_read",arguments:{session_id:sessionId}});
+          const output=document.getElementById("terminal-output-"+sessionId);
+          if(output) output.textContent=result.output || "(no new output)";
+          const state=target.closest("[data-terminal-session]")?.querySelector(".status");
+          if(state) { state.textContent=result.running?"Running":`Exited (code ${result.exit_code ?? "unknown"})`; state.classList.toggle("offline",!result.running); }
+        } else if(target.dataset.action==="terminal-send") {
+          const input=document.getElementById("terminal-input-"+sessionId)?.value ?? "";
+          const result=await call("tool_call",{name:"terminal_send_input",arguments:{session_id:sessionId,input}});
+          notify(`Sent ${result.sent_bytes} byte(s).`);
+        } else if(target.dataset.action==="terminal-stop") {
+          await call("tool_call",{name:"terminal_stop",arguments:{session_id:sessionId}});
+          notify("Stop signal sent.");
+          await renderTerminal();
+        } else {
+          await call("tool_call",{name:"terminal_close",arguments:{session_id:sessionId}});
+          notify("Terminal session closed.");
+          await renderTerminal();
+        }
+      } catch(error) { notify(String(error),true); }
+    }
+  }
   if(target.dataset.action?.startsWith("firefox-")) {
     const action=target.dataset.action;
     const tabId=Number(document.querySelector("#firefox-tab-id")?.value);
