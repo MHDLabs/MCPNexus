@@ -141,6 +141,9 @@ export class Relay {
       if (!socket) {
         return jsonErrorResponse(null, -32002, "Local MCPNexus daemon is offline", 503);
       }
+      if (this.pending.size >= 64) {
+        return jsonErrorResponse(null, -32003, "Relay is at its concurrent request limit", 429);
+      }
       const payload = await request.json();
       const requestId = crypto.randomUUID();
       const response = await new Promise<unknown>((resolve) => {
@@ -182,11 +185,25 @@ export class Relay {
   }
 
   webSocketClose(socket: WebSocket): void {
+    this.rejectPending("Local daemon disconnected");
     try { socket.close(); } catch { /* already closed */ }
   }
 
   webSocketError(socket: WebSocket): void {
+    this.rejectPending("Local daemon relay socket failed");
     try { socket.close(1011, "relay socket error"); } catch { /* already closed */ }
+  }
+
+  private rejectPending(reason: string): void {
+    for (const [requestId, pending] of this.pending) {
+      clearTimeout(pending.timer);
+      pending.resolve({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32002, message: reason, data: { request_id: requestId } },
+      });
+    }
+    this.pending.clear();
   }
 }
 

@@ -2,7 +2,7 @@ use crate::{AppConfig, ToolRegistry, engines::TerminalManager, mcp};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
-use tokio::sync::{Mutex, RwLock, mpsc};
+use tokio::sync::{Mutex, RwLock, Semaphore, mpsc};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{
@@ -95,6 +95,7 @@ async fn connect_and_serve(
 
     let (mut sink, mut stream) = socket.split();
     let (sender, mut receiver) = mpsc::channel::<Message>(128);
+    let concurrency = Arc::new(Semaphore::new(32));
     let writer = tokio::spawn(async move {
         while let Some(message) = receiver.recv().await {
             if sink.send(message).await.is_err() {
@@ -128,7 +129,24 @@ async fn connect_and_serve(
                 let registry = registry.clone();
                 let terminals = terminals.clone();
                 let sender = sender.clone();
+                let permit = concurrency.clone().try_acquire_owned();
+                let Ok(permit) = permit else {
+                    let id = payload.get("id").cloned().unwrap_or(Value::Null);
+                    let response = if id.is_null() {
+                        Value::Null
+                    } else {
+                        json!({
+                            "jsonrpc":"2.0",
+                            "id":id,
+                            "error":{"code":-32003,"message":"Local MCPNexus is at its concurrent request limit"}
+                        })
+                    };
+                    let frame = json!({"type":"response","request_id":request_id,"payload":response});
+                    let _ = sender.send(Message::Text(frame.to_string().into())).await;
+                    continue;
+                };
                 tokio::spawn(async move {
+                    let _permit = permit;
                     let snapshot = registry.lock().await.clone();
                     let response = mcp::handle(payload, &snapshot, &terminals)
                         .await

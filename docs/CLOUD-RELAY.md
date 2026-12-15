@@ -140,3 +140,8 @@ Cloudflare Durable Object WebSocket Hibernation is relevant when the Durable Obj
 ## Operational health fields
 
 The public `/health` endpoint reports whether a local daemon WebSocket is online, the connection timestamp when available, and the number of currently pending MCP requests. It does not identify individual HTTP clients: the configured Streamable HTTP mode is stateless. The CLI's `mcp clients` command reports this distinction rather than fabricating client identities.
+
+
+## Backpressure and disconnect behavior
+
+The Durable Object rejects new dispatches with HTTP 429 when 64 requests are already in flight. The local Rust relay dispatches at most 32 tool calls concurrently and returns a structured overload error for additional calls. When the local WebSocket closes or errors, pending HTTP requests are resolved immediately instead of waiting for their individual timeout. These limits are implementation safeguards, not throughput guarantees.
