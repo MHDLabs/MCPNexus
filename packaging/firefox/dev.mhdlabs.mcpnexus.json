@@ -1,7 +1,7 @@
 {
   "name": "dev.mhdlabs.mcpnexus",
   "description": "MCPNexus Firefox Native Messaging host",
-  "path": "/usr/bin/mhd-mcp",
+  "path": "/usr/bin/mcpnexus-firefox-host",
   "type": "stdio",
   "allowed_extensions": ["mcpnexus@mhdlabs.dev"]
 }
