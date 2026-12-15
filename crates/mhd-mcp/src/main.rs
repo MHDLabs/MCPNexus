@@ -109,16 +109,19 @@ fn ensure_ok(response: mcpnexus_core::IpcResponse) -> Result<()> {
 }
 
 async fn logs(paths: &AppPaths, follow: bool, lines: usize) -> Result<()> {
-    let mut printed = 0usize;
+    let mut last_seen: Option<String> = None;
     loop {
         let response = request(&paths.socket_file, IpcAction::Logs { lines }).await?;
         let data = response.data.unwrap_or(Value::Null);
         if let Some(items) = data.get("lines").and_then(Value::as_array) {
-            let start = if follow { printed.min(items.len()) } else { 0 };
+            let start = if follow {
+                last_seen.as_ref().and_then(|last| items.iter().rposition(|item| item.as_str() == Some(last)))
+                    .map(|index| index + 1).unwrap_or(0)
+            } else { 0 };
             for item in items.iter().skip(start) {
                 if let Some(line) = item.as_str() { println!("{line}"); }
             }
-            printed = items.len();
+            last_seen = items.last().and_then(Value::as_str).map(str::to_owned);
         }
         if !follow { break; }
         tokio::time::sleep(Duration::from_secs(1)).await;
