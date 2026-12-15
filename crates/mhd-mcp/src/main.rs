@@ -134,11 +134,11 @@ async fn main() -> Result<()> {
 
 async fn start(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
-    if let Ok(response) = request(&paths.socket_file, IpcAction::Status).await {
-        if response.ok {
-            println!("MCPNexus is already running.");
-            return Ok(());
-        }
+    if let Ok(response) = request(&paths.socket_file, IpcAction::Status).await
+        && response.ok
+    {
+        println!("MCPNexus is already running.");
+        return Ok(());
     }
     let executable = std::env::current_exe()?;
     Command::new(executable)
@@ -150,11 +150,11 @@ async fn start(paths: &AppPaths) -> Result<()> {
         .context("failed to spawn daemon")?;
     for _ in 0..40 {
         tokio::time::sleep(Duration::from_millis(100)).await;
-        if let Ok(response) = request(&paths.socket_file, IpcAction::Status).await {
-            if response.ok {
-                println!("MCPNexus daemon started.");
-                return Ok(());
-            }
+        if let Ok(response) = request(&paths.socket_file, IpcAction::Status).await
+            && response.ok
+        {
+            println!("MCPNexus daemon started.");
+            return Ok(());
         }
     }
     bail!("daemon did not become ready; inspect the daemon log file")
