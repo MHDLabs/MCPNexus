@@ -32,32 +32,31 @@ The current source implementation and verified CI coverage are summarized in the
 
 | Proposed tool | Intended behavior | Notes |
 | --- | --- | --- |
-| screenshot | Capture the current desktop or selected screen | PipeWire/ScreenCast portal and session access |
-| move_mouse | Move the pointer to a position | Supported virtual pointer/input path |
-| click | Perform a pointer click | Coordinate and button semantics |
-| double_click | Perform a double click | Pointer input |
-| scroll | Scroll at a position or over a target | Direction, amount and target semantics |
+| `desktop_screenshot` | Capture the current Wayland desktop as PNG | Active Wayland session and `grim` |
+| `desktop_pointer_move` | Move pointer to a coordinate | `ydotool` and its daemon socket |
+| `desktop_click` | Click left, right or middle at the current pointer | `ydotool` and its daemon socket |
+| `desktop_scroll` | Scroll vertically and horizontally | Detected ydotool wheel support |
+| `desktop_capabilities` | Report detected desktop capabilities | Always available |
 
-On-demand screenshots, pointer/keyboard helpers, window inspection/control and capability-gated scrolling have source implementations. Real SwayFX session verification remains pending. Continuous/live viewing is deferred.
+These tools are implemented using `grim`, `ydotool` and Sway IPC. The current screenshot path uses `grim`, not a persistent PipeWire portal session. Real SwayFX session verification remains pending. Continuous/live viewing is deferred.
 
 ## 3. Keyboard
 
 | Proposed tool | Intended behavior | Notes |
 | --- | --- | --- |
-| type_text | Type text into the active target | Supported virtual keyboard path |
-| press_key | Press or release a named key | Consistent key naming |
-| hotkey | Send a key combination | Modifier ordering and layout behavior |
+| `desktop_type_text` | Type text into the focused application | Wayland and `wtype` |
+| `desktop_hotkey` | Send a key with ctrl, alt, shift or logo modifiers | Wayland and `wtype` |
 
-Keyboard behavior varies by layout and compositor. Unsupported input must return a clear error.
+Keyboard behavior varies by layout and compositor. Unsupported input returns a clear error.
 
 ## 4. Windows and desktop state
 
 | Proposed tool | Intended behavior |
 | --- | --- |
-| list_windows | List visible or managed windows |
-| get_window_info | Return details for a selected window |
-| focus_window | Focus a selected window |
-| resize_window | Resize a selected window |
+| `desktop_windows_list` | List windows from the Sway IPC tree |
+| `desktop_window_info` | Inspect a Sway container by ID |
+| `desktop_window_focus` | Focus a Sway container |
+| `desktop_window_resize` | Resize a Sway container |
 
 Use Sway IPC for window inspection and supported operations. Document exact fields and constraints with implementation.
 
@@ -65,12 +64,15 @@ Use Sway IPC for window inspection and supported operations. Document exact fiel
 
 | Proposed tool | Intended behavior | Notes |
 | --- | --- | --- |
-| get_ui_tree | Return an accessibility/UI tree | AT-SPI2 and application support |
-| find_element | Find an element by accessible properties | Defined search semantics |
-| click_element | Activate a semantic element | Actionable accessibility nodes required |
-| input_text | Enter text into a semantic element | Application/backend support |
+| `accessibility_status` | Report whether the AT-SPI2 session bus is available | Always registered |
+| `accessibility_tree` | Read a bounded tree snapshot | Maximum 500 nodes and depth 8; default 200 nodes and depth 6 |
+| `accessibility_element_info` | Inspect a node and its available actions | Current `bus|object-path` element ID |
+| `accessibility_action` | Invoke a named accessible action | AT-SPI Action interface |
+| `accessibility_focus` | Request keyboard focus | AT-SPI Component interface |
+| `accessibility_read_text` | Read exposed text | AT-SPI Text interface; maximum 50,000 characters |
+| `accessibility_set_text` | Replace editable text | AT-SPI EditableText interface; maximum 50,000 bytes |
 
-Accessibility complements pointer and keyboard control; it does not replace them and is not universally available.
+Tree traversal has a 30-second deadline. IDs may become stale when an application rebuilds its UI. Accessibility complements pointer and keyboard control; it does not replace them and is not universally available.
 
 ## 6. Firefox
 
@@ -107,7 +109,7 @@ Schemas must define paths, encoding, output limits and error conditions.
 | read_terminal | Read available output from a session |
 | send_terminal_input | Send input to a running session |
 
-Distinguish one-shot execution from persistent sessions. Define output limits, timeouts, exit status and session lifecycle.
+One-shot execution has a configurable timeout bounded to 100–120,000 ms and per-stream output capped at 1 MiB. Managed sessions buffer at most 1 MiB and the daemon caps concurrent sessions at eight. Sessions require explicit read/stop/close lifecycle management.
 
 ## 9. Processes
 
@@ -146,13 +148,13 @@ Planned local management capabilities:
 
 ## 12. Tool schema requirements
 
-Every exposed tool must define a stable unique name, description, required and optional inputs, validation, output shape and limits, timeout/cancellation behavior, platform requirements and stable error conditions.
+Every exposed tool has a stable name, description and JSON Schema in the shared Registry. MCP calls are validated against required properties, primitive/array types, enum values, numeric bounds, string limits and unknown-property policy before dispatch. Engine handlers still enforce operation-specific limits and platform requirements.
 
 The Tool Registry is the source of truth for MCP discovery, invocation and dashboard inspection. Do not duplicate schemas across interfaces.
 
 ## 13. Implementation snapshot
 
-The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented and covered by compile/type checks; deployed end-to-end interoperability remains pending. Arch Linux CI now runs workspace tests, Clippy and a release build, but actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
+The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented. The Worker uses separate client and daemon credentials, validates modern MCP request headers and bounds body/concurrency/timeouts. Worker tests/typecheck and Rust tests cover local protocol behavior; deployed end-to-end interoperability remains pending. Arch Linux CI now runs workspace tests, Clippy and a release build, but actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
 
 ## 14. Approved MVP delivery order
 

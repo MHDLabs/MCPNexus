@@ -74,7 +74,7 @@ An unavailable engine must report its capability state clearly. A tool must not 
 
 The daemon owns the long-running Rust Core instance. It manages relay connectivity and tool execution independently of whether the dashboard is open.
 
-The preferred design is one daemon instance per user session, with local clients connecting through an IPC interface. A Unix domain socket is a natural first candidate on Linux. The exact IPC protocol and lifecycle strategy must be finalized during the Core foundation phase.
+The daemon enforces one instance per user session and exposes a newline-delimited JSON request/response protocol over a private Unix domain socket. Every request carries a UUID correlation ID; the client validates the matching response ID. Socket parent directories are restricted to mode `0700`. A separate private Unix socket bridges Firefox Native Messaging.
 
 Avoid launching a second independent Core merely because the GUI starts. The CLI and dashboard should connect to the same daemon and observe the same state.
 
@@ -82,11 +82,11 @@ Avoid launching a second independent Core merely because the GUI starts. The CLI
 
 The CLI is a first-class interface for setup, lifecycle, status, logs, configuration, tools, and MCP diagnostics.
 
-An optional Ratatui TUI may provide interactive status and log views. It is not required for the initial CLI baseline and must not become a dependency of headless operation.
+A Ratatui TUI is not implemented and remains optional. It must not become a dependency of headless operation.
 
 ### 2.6 Tauri Dashboard
 
-The Tauri application is a local management interface. It displays Core state and sends management requests to the daemon.
+The Tauri 2 application embeds a lightweight local HTML/CSS/JavaScript dashboard and system tray. Tauri commands call the same daemon IPC used by the CLI; the GUI does not run a second Core or independently dispatch tools.
 
 It must not directly implement desktop control, filesystem execution, terminal execution, MCP routing, or Cloudflare relay logic in frontend code.
 
@@ -125,8 +125,8 @@ The implementation must define startup ownership, PID/lock behavior, daemon rest
 | Cloud MCP client → Worker | MCP Streamable HTTP |
 | Worker ↔ Durable Object | Cloudflare internal request/session coordination |
 | Local bridge ↔ Durable Object | Outbound WebSocket |
-| Dashboard/CLI ↔ daemon | Local IPC; Unix domain socket is the initial candidate |
-| Firefox extension ↔ native host | Firefox Native Messaging |
+| Dashboard/CLI ↔ daemon | Newline-delimited JSON over a private Unix domain socket |
+| Firefox extension ↔ native host | Firefox Native Messaging (length-prefixed JSON) → private Unix socket |
 | Desktop/window management | Sway IPC and supported Wayland interfaces |
 | Screen capture | PipeWire and ScreenCast portal |
 | Accessibility | AT-SPI2 where available |
@@ -161,7 +161,7 @@ Initial expectations:
 - Avoid reporting a tool as ready when its platform dependency is missing.
 - Keep daemon state authoritative; GUI state is a view, not a second source of truth.
 
-The maximum concurrency and per-tool execution model should be selected during implementation after measuring the target machine.
+The Worker limits pending requests to 64 and the local relay limits concurrent dispatches to 32. The Worker request timeout is 60 seconds; the local daemon applies its configured execution timeout. These are conservative defaults, not measured target-machine performance guarantees.
 
 ## 7. Error model
 
