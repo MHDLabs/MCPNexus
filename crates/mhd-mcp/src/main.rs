@@ -621,18 +621,17 @@ mod native_host_tests {
     }
 }
 
-
 async fn security_command(paths: &AppPaths, command: SecurityCommands) -> Result<()> {
     match command {
         SecurityCommands::Status => {
-            if print_response(paths, IpcAction::SecurityStatus).await.is_ok() {
+            if print_response(paths, IpcAction::SecurityStatus)
+                .await
+                .is_ok()
+            {
                 return Ok(());
             }
             let config = AppConfig::load(paths)?;
-            println!(
-                "Remote-control mode: {}",
-                config.security.mode.as_str()
-            );
+            println!("Remote-control mode: {}", config.security.mode.as_str());
             Ok(())
         }
         SecurityCommands::Trust => {
@@ -648,19 +647,12 @@ async fn security_command(paths: &AppPaths, command: SecurityCommands) -> Result
             }
             set_security_mode(paths, SecurityMode::Trusted).await
         }
-        SecurityCommands::Restrict => {
-            set_security_mode(paths, SecurityMode::Restricted).await
-        }
+        SecurityCommands::Restrict => set_security_mode(paths, SecurityMode::Restricted).await,
     }
 }
 
 async fn set_security_mode(paths: &AppPaths, mode: SecurityMode) -> Result<()> {
-    match request(
-        &paths.socket_file,
-        IpcAction::SecuritySetMode { mode },
-    )
-    .await
-    {
+    match request(&paths.socket_file, IpcAction::SecuritySetMode { mode }).await {
         Ok(response) if response.ok => {
             println!(
                 "{}",
@@ -670,7 +662,9 @@ async fn set_security_mode(paths: &AppPaths, mode: SecurityMode) -> Result<()> {
         }
         Ok(response) => bail!(
             "{}",
-            response.error.unwrap_or_else(|| "security policy update failed".into())
+            response
+                .error
+                .unwrap_or_else(|| "security policy update failed".into())
         ),
         Err(_) => {
             let mut config = AppConfig::load(paths)?;
