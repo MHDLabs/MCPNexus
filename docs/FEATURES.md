@@ -10,7 +10,7 @@ This document describes the approved product capabilities and their current stat
 - **Platform-dependent:** availability depends on compositor, browser, desktop session, permissions or operating-system support.
 - **Deferred:** intentionally postponed beyond the MVP.
 
-The current source implementation and verified CI coverage are summarized in the project README, MCP tool catalogue and implementation plan. AT-SPI2 remains planned; the actual SwayFX/Firefox runtime and deployed relay still require integration validation.
+The current source implementation and verified CI coverage are summarized in the project README, MCP tool catalogue and implementation plan. AT-SPI2 semantic accessibility remains the outstanding desktop-engine implementation gap; the actual SwayFX/Firefox runtime and deployed relay still require integration validation.
 
 ## 2. Desktop and screen
 
