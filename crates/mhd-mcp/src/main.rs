@@ -2,6 +2,10 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use mcpnexus_core::{AppConfig, AppPaths, IpcAction, request, run_daemon};
 use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
+    net::UnixStream,
+};
 use std::{
     fs,
     io::{self, Write},
