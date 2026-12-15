@@ -108,6 +108,21 @@ fn initialize(params: &Value) -> Result<Value, (i64, String)> {
         .get("protocolVersion")
         .and_then(Value::as_str)
         .ok_or_else(|| (-32602, "initialize requires protocolVersion".to_owned()))?;
+    if !params.get("capabilities").is_some_and(Value::is_object) {
+        return Err((-32602, "initialize requires object client capabilities".into()));
+    }
+    let client_info = params
+        .get("clientInfo")
+        .and_then(Value::as_object)
+        .ok_or_else(|| (-32602, "initialize requires clientInfo".to_owned()))?;
+    if !client_info.get("name").is_some_and(Value::is_string)
+        || !client_info.get("version").is_some_and(Value::is_string)
+    {
+        return Err((
+            -32602,
+            "initialize clientInfo requires string name and version".into(),
+        ));
+    }
     if requested != LEGACY_PROTOCOL_VERSION {
         return Err((
             -32602,
@@ -475,7 +490,11 @@ mod tests {
         let response = handle(
             json!({
                 "jsonrpc":"2.0","id":"init","method":"initialize",
-                "params":{"protocolVersion":LEGACY_PROTOCOL_VERSION}
+                "params":{
+                    "protocolVersion":LEGACY_PROTOCOL_VERSION,
+                    "capabilities":{},
+                    "clientInfo":{"name":"MCPNexus test client","version":"1.0.0"}
+                }
             }),
             &registry,
             &terminals,
@@ -488,6 +507,12 @@ mod tests {
             LEGACY_PROTOCOL_VERSION
         );
         assert!(response["result"]["capabilities"]["tools"].is_object());
+    }
+
+    #[tokio::test]
+    async fn legacy_initialize_rejects_missing_client_metadata() {
+        let response = initialize(&json!({"protocolVersion":LEGACY_PROTOCOL_VERSION}));
+        assert!(response.unwrap_err().1.contains("client capabilities"));
     }
 
     #[tokio::test]
