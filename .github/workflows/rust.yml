@@ -45,3 +45,21 @@ jobs:
       - name: Type-check Worker
         working-directory: cloudflare
         run: npm run typecheck
+
+  arch-linux:
+    name: Arch Linux build and test
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install Arch build dependencies
+        run: pacman -Syu --noconfirm --needed rust cargo git
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run workspace tests
+        run: cargo test --workspace --locked
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build release binaries
+        run: cargo build --release --workspace --locked

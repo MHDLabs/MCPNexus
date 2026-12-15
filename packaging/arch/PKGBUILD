@@ -1,0 +1,37 @@
+# Maintainer: MHDLabs
+pkgname=mcpnexus
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Local computer-control runtime for cloud MCP clients"
+arch=('x86_64' 'aarch64')
+url="https://github.com/MHDLabs/MCPNexus"
+license=('MIT')
+depends=('glibc' 'gcc-libs')
+makedepends=('rust' 'cargo' 'git')
+optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input' 'wtype: keyboard input' 'systemd: user service management')
+source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "${srcdir}/MCPNexus"
+}
+
+build() {
+  cd "${srcdir}/MCPNexus"
+  cargo build --release --locked --workspace
+}
+
+check() {
+  cd "${srcdir}/MCPNexus"
+  cargo test --release --locked --workspace
+}
+
+package() {
+  cd "${srcdir}/MCPNexus"
+  install -Dm755 target/release/mhd-mcp "${pkgdir}/usr/bin/mhd-mcp"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 packaging/systemd/mcpnexus.service "${pkgdir}/usr/lib/systemd/user/mcpnexus.service"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  install -Dm644 README-fa.md "${pkgdir}/usr/share/doc/${pkgname}/README-fa.md"
+  install -Dm644 docs/ARCH-PACKAGING.md "${pkgdir}/usr/share/doc/${pkgname}/ARCH-PACKAGING.md"
+}

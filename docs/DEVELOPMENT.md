@@ -84,3 +84,10 @@ Update the relevant documentation with each behavior change: FEATURES, ARCHITECT
 - Keep the main branch as the primary integration branch unless explicitly directed otherwise.
 - Do not claim a capability is implemented until its code and relevant acceptance checks pass.
 - Prioritize the working product flows before advanced security hardening.
+
+
+## Arch Linux CI and package workflow
+
+GitHub Actions includes an Arch Linux container job that checks formatting, runs workspace tests and Clippy, and builds release binaries. This is a reproducible package/build check; it does not replace runtime validation on an actual SwayFX desktop.
+
+The initial PKGBUILD and user service unit live under `packaging/`. The PKGBUILD is tag-based and must only be used after the matching version tag exists. See [Arch Packaging](ARCH-PACKAGING.md).

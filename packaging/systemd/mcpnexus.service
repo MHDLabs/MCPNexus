@@ -1,0 +1,15 @@
+[Unit]
+Description=MCPNexus local computer-control runtime
+Documentation=https://github.com/MHDLabs/MCPNexus
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/mhd-mcp daemon
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=default.target

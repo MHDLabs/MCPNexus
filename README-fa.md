@@ -10,7 +10,7 @@
 
 **محدودهٔ محصول تأیید شده؛ پیاده‌سازی در حال انجام است.**
 
-Workspace و هستهٔ Rust، Daemon و IPC محلی، Tool Registry و CLI مبتنی بر Clap پیاده‌سازی شده‌اند. ابزارهای اولیهٔ لینوکسی برای سیستم، فایل‌ها، پردازش‌ها و ترمینال هم اضافه شده‌اند. یکپارچه‌سازی اولیهٔ Sway IPC نیز مدیریت پنجره‌ها، گرفتن اسکرین‌شات و ورودی Wayland از طریق ابزارهای اختیاری را پوشش می‌دهد. GitHub Actions بررسی فرمت، تست‌ها و Clippy را در Ubuntu با موفقیت گذرانده است. اجرای واقعی روی Arch و SwayFX هنوز آزمایش نشده؛ اسکرول، AT-SPI، Firefox، Cloudflare Relay، MCP و داشبورد Tauri همچنان باقی مانده‌اند.
+Workspace و هستهٔ Rust، Daemon و IPC محلی، Tool Registry و CLI مبتنی بر Clap پیاده‌سازی شده‌اند. ابزارهای اولیهٔ لینوکسی برای سیستم، فایل‌ها، پردازش‌ها و ترمینال هم اضافه شده‌اند. یکپارچه‌سازی اولیهٔ Sway IPC نیز مدیریت پنجره‌ها، گرفتن اسکرین‌شات و ورودی Wayland از طریق ابزارهای اختیاری را پوشش می‌دهد. GitHub Actions بررسی فرمت، تست‌ها و Clippy را در Ubuntu می‌گذراند و اکنون ساخت و تست در کانتینر Arch Linux نیز به آن اضافه شده است. اجرای واقعی دسکتاپ روی Arch و SwayFX هنوز آزمایش نشده؛ اسکرول، AT-SPI، Firefox، Cloudflare Relay، MCP و داشبورد Tauri همچنان باقی مانده‌اند.
 
 ## MCPNexus چه اجزایی دارد؟
 
@@ -80,6 +80,7 @@ MCPNexus خودش مدل هوش مصنوعی یا Agent محلی اجرا نمی
 - [Dashboard](docs/DASHBOARD.md)
 - [Platform](docs/PLATFORM.md)
 - [Development](docs/DEVELOPMENT.md)
+- [Arch Packaging](docs/ARCH-PACKAGING.md)
 - [Architecture Decisions](docs/DECISIONS.md)
 - [Contributing](CONTRIBUTING.md)
 - [English README](README.md)

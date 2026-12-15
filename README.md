@@ -10,7 +10,7 @@ MCPNexus connects cloud-based AI agents to a user's real computer. AI reasoning 
 
 **Scope approved — implementation in progress.**
 
-The Rust workspace, shared Core, daemon/IPC, Tool Registry and Clap CLI are in place. Initial Linux system, filesystem, process and terminal tools are implemented. An initial Sway IPC integration covers window inspection/management, screenshot capture and optional Wayland input helpers. GitHub Actions passes formatting, workspace tests and Clippy on Ubuntu. The target Arch/SwayFX runtime has not yet been tested; scrolling, AT-SPI, Firefox, Cloudflare relay, MCP transport and Tauri dashboard remain unfinished.
+The Rust workspace, shared Core, daemon/IPC, Tool Registry and Clap CLI are in place. Initial Linux system, filesystem, process and terminal tools are implemented. An initial Sway IPC integration covers window inspection/management, screenshot capture and optional Wayland input helpers. GitHub Actions checks formatting, workspace tests and Clippy on Ubuntu, with an Arch Linux container build/test job now added. The target Arch/SwayFX desktop runtime has not yet been tested; scrolling, AT-SPI, Firefox, Cloudflare relay, MCP transport and Tauri dashboard remain unfinished.
 
 ## Product direction
 
@@ -81,6 +81,7 @@ The full approved scope and delivery criteria are in [Implementation Plan](docs/
 - [Dashboard](docs/DASHBOARD.md)
 - [Platform](docs/PLATFORM.md)
 - [Development](docs/DEVELOPMENT.md)
+- [Arch Packaging](docs/ARCH-PACKAGING.md)
 - [Architecture decisions](docs/DECISIONS.md)
 - [Contributing](CONTRIBUTING.md)
 - [Persian README](README-fa.md)
