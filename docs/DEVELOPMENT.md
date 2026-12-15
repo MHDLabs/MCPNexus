@@ -2,7 +2,7 @@
 
 ## 1. Repository and implementation status
 
-The product scope is approved. Implementation is in progress on `main`: an initial Rust workspace, Core foundation, Unix-socket IPC, daemon skeleton, Tool Registry and Clap CLI are committed. GitHub Actions currently passes formatting, workspace tests and Clippy on Ubuntu. Target-specific integration and runtime tests on Arch + SwayFX remain pending because the connected development device is offline.
+The product scope is approved. Implementation is in progress on `main`: the Rust workspace, Core/daemon/IPC, Tool Registry, Clap CLI and initial Linux system/filesystem/process/terminal engines are committed. Interactive terminal sessions are managed by the shared Core. GitHub Actions passes formatting, workspace tests and Clippy on Ubuntu. Target-specific integration and runtime tests on Arch + SwayFX remain pending because the connected development device is offline.
 
 The target for the first implementation is Arch Linux + SwayFX + Wayland + Firefox. Follow the [Implementation Plan](IMPLEMENTATION-PLAN.md) and [Roadmap](ROADMAP.md).
 
