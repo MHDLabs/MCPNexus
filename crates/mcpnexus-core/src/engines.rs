@@ -160,7 +160,11 @@ where
     }
 }
 
-pub async fn execute(name: &str, args: Value) -> Result<Value, String> {
+pub async fn execute(
+    name: &str,
+    args: Value,
+    terminals: &TerminalManager,
+) -> Result<Value, String> {
     match name {
         "system_info" => system_info().await,
         "system_resource_usage" => resource_usage().await,
@@ -175,6 +179,12 @@ pub async fn execute(name: &str, args: Value) -> Result<Value, String> {
         "process_get_info" => process_info(&args),
         "process_kill" => process_kill(&args),
         "terminal_execute_command" => execute_command(&args).await,
+        "terminal_start" => terminals.start(&args).await,
+        "terminal_read" => terminals.read(&args).await,
+        "terminal_send_input" => terminals.send_input(&args).await,
+        "terminal_stop" => terminals.stop(&args).await,
+        "terminal_list" => Ok(terminals.list().await),
+        "terminal_close" => terminals.close(&args).await,
         _ => Err(format!("tool has no execution handler: {name}")),
     }
 }
