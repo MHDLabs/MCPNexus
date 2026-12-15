@@ -1,4 +1,4 @@
-use mcpnexus_core::{AppConfig, AppPaths, IpcAction, IpcResponse, request};
+use mcpnexus_core::{AppConfig, AppPaths, IpcAction, IpcResponse, SecurityMode, request};
 use serde_json::Value;
 use std::process::Stdio;
 use tauri::{
@@ -157,6 +157,7 @@ fn main() {
             daemon_stop,
             daemon_restart,
             get_config,
+            security_set_mode,
             cloudflare_configure,
             cloudflare_status,
             cloudflare_deploy,
