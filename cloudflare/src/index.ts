@@ -143,12 +143,11 @@ export class Relay {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      const sockets = this.state.getWebSockets();
-      const connected = sockets.some((socket) => socket.readyState === WebSocket.OPEN);
-      const attachment = connected ? sockets.find((socket) => socket.readyState === WebSocket.OPEN)?.deserializeAttachment() as { connected_at?: number } | null : null;
+      const socket = await this.getActiveSocket();
+      const attachment = socket?.deserializeAttachment() as { connected_at?: number } | null;
       return Response.json({
         service: "mcpnexus-relay",
-        local_daemon: connected ? "online" : "offline",
+        local_daemon: socket ? "online" : "offline",
         active_requests: this.pending.size,
         connected_at: attachment?.connected_at ?? null,
       });
@@ -159,6 +158,9 @@ export class Relay {
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
         return new Response("WebSocket upgrade required", { status: 426 });
       }
+      this.rejectPending("Local daemon connection was replaced");
+      const connectionId = crypto.randomUUID();
+      await this.state.storage.put("active_connection_id", connectionId);
       for (const socket of this.state.getWebSockets()) {
         try { socket.close(1012, "replaced by a newer daemon connection"); } catch { /* already closed */ }
       }
@@ -166,12 +168,12 @@ export class Relay {
       const client = pair[0];
       const server = pair[1];
       this.state.acceptWebSocket(server);
-      server.serializeAttachment({ connected_at: Date.now() });
+      server.serializeAttachment({ connection_id: connectionId, connected_at: Date.now() });
       return new Response(null, { status: 101, webSocket: client });
     }
 
     if (url.pathname === "/dispatch" && request.method === "POST") {
-      const socket = this.state.getWebSockets().find((item) => item.readyState === WebSocket.OPEN);
+      const socket = await this.getActiveSocket();
       if (!socket) {
         return jsonErrorResponse(null, -32002, "Local MCPNexus daemon is offline", 503);
       }
@@ -210,8 +212,8 @@ export class Relay {
     return new Response("Not found", { status: 404 });
   }
 
-  webSocketMessage(_socket: WebSocket, message: string | ArrayBuffer): void {
-    if (typeof message !== "string") return;
+  async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!(await this.isActiveSocket(socket)) || typeof message !== "string") return;
     let frame: RelayResponse;
     try { frame = JSON.parse(message) as RelayResponse; } catch { return; }
     if (frame.type !== "response" || typeof frame.request_id !== "string") return;
@@ -222,14 +224,37 @@ export class Relay {
     pending.resolve(frame.payload ?? null);
   }
 
-  webSocketClose(socket: WebSocket): void {
-    this.rejectPending("Local daemon disconnected");
+  async webSocketClose(socket: WebSocket): Promise<void> {
+    if (await this.isActiveSocket(socket)) {
+      await this.state.storage.delete("active_connection_id");
+      this.rejectPending("Local daemon disconnected");
+    }
     try { socket.close(); } catch { /* already closed */ }
   }
 
-  webSocketError(socket: WebSocket): void {
-    this.rejectPending("Local daemon relay socket failed");
+  async webSocketError(socket: WebSocket): Promise<void> {
+    if (await this.isActiveSocket(socket)) {
+      await this.state.storage.delete("active_connection_id");
+      this.rejectPending("Local daemon relay socket failed");
+    }
     try { socket.close(1011, "relay socket error"); } catch { /* already closed */ }
+  }
+
+  private async getActiveSocket(): Promise<WebSocket | null> {
+    const activeId = await this.state.storage.get<string>("active_connection_id");
+    if (!activeId) return null;
+    return this.state.getWebSockets().find((socket) => {
+      if (socket.readyState !== WebSocket.OPEN) return false;
+      const attachment = socket.deserializeAttachment() as { connection_id?: string } | null;
+      return attachment?.connection_id === activeId;
+    }) ?? null;
+  }
+
+  private async isActiveSocket(socket: WebSocket): Promise<boolean> {
+    const attachment = socket.deserializeAttachment() as { connection_id?: string } | null;
+    if (!attachment?.connection_id) return false;
+    const activeId = await this.state.storage.get<string>("active_connection_id");
+    return attachment.connection_id === activeId;
   }
 
   private rejectPending(reason: string): void {
