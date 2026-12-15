@@ -333,10 +333,20 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
     let template = ensure_cloudflare_template(paths)?;
     let mut config = AppConfig::load(paths)?;
-    if config.cloudflare.relay_token.as_deref().is_none_or(str::is_empty) {
+    if config
+        .cloudflare
+        .relay_token
+        .as_deref()
+        .is_none_or(str::is_empty)
+    {
         config.cloudflare.relay_token = Some(uuid::Uuid::new_v4().simple().to_string());
     }
-    if config.cloudflare.client_token.as_deref().is_none_or(str::is_empty) {
+    if config
+        .cloudflare
+        .client_token
+        .as_deref()
+        .is_none_or(str::is_empty)
+    {
         config.cloudflare.client_token = Some(uuid::Uuid::new_v4().simple().to_string());
     }
 
@@ -356,7 +366,9 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
     config.save(paths)?;
     println!("Cloudflare template: {}", template.display());
     println!("Independent relay and MCP client credentials generated and stored locally.");
-    println!("Run mhd-mcp cloudflare deploy to deploy the Worker and upload both credential secrets.");
+    println!(
+        "Run mhd-mcp cloudflare deploy to deploy the Worker and upload both credential secrets."
+    );
     Ok(())
 }
 
@@ -412,10 +424,16 @@ async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
     let template = ensure_cloudflare_template(paths)?;
     let config = AppConfig::load(paths)?;
-    let relay_token = config.cloudflare.relay_token.as_deref()
+    let relay_token = config
+        .cloudflare
+        .relay_token
+        .as_deref()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before deployment"))?;
-    let client_token = config.cloudflare.client_token.as_deref()
+    let client_token = config
+        .cloudflare
+        .client_token
+        .as_deref()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before deployment"))?;
 
