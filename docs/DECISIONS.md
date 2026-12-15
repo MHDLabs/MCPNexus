@@ -82,6 +82,16 @@ The project prioritizes implementing its core product workflows before advanced 
 
 **Consequence:** Basic functional boundaries remain part of the design, but advanced hardening is planned after the MVP's main flows work. This does not justify misleading security claims or ignoring an immediate issue that would directly break the product or cause data loss.
 
+## ADR-009 — MIT License
+
+**Status: Accepted**
+
+MCPNexus is distributed under the MIT License. The repository-level `LICENSE` file contains the full license text and identifies MHDLabs as the copyright holder for 2026.
+
+**Reason:** The project is intended to be easy for developers to use, modify, share, and build upon.
+
+**Consequence:** Contributions and distributions must preserve the copyright and permission notice as required by the MIT License.
+
 ## Open decisions
 
 The following items are not yet finalized:
@@ -96,6 +106,6 @@ The following items are not yet finalized:
 - Final Tauri frontend stack and visual component library.
 - SwayFX support matrix for virtual pointer and keyboard protocols.
 - ScreenCast portal session lifecycle.
-- Release license and packaging format.
+- Release packaging format.
 
 Resolve open decisions when the corresponding roadmap phase begins. Avoid prematurely freezing details that require a small implementation spike.
