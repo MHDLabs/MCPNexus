@@ -235,6 +235,16 @@ pub async fn execute(
         "terminal_stop" => terminals.stop(&args).await,
         "terminal_list" => Ok(terminals.list().await),
         "terminal_close" => terminals.close(&args).await,
+        "desktop_capabilities" => crate::sway::capabilities().await,
+        "desktop_screenshot" => crate::sway::screenshot().await,
+        "desktop_windows_list" => crate::sway::windows_list().await,
+        "desktop_window_info" => crate::sway::window_info(&args).await,
+        "desktop_window_focus" => crate::sway::window_focus(&args).await,
+        "desktop_window_resize" => crate::sway::window_resize(&args).await,
+        "desktop_pointer_move" => crate::sway::pointer_move(&args).await,
+        "desktop_click" => crate::sway::click(&args).await,
+        "desktop_type_text" => crate::sway::type_text(&args).await,
+        "desktop_hotkey" => crate::sway::hotkey(&args).await,
         _ => Err(format!("tool has no execution handler: {name}")),
     }
 }
