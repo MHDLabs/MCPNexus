@@ -27,18 +27,26 @@ pub async fn handle(
     };
 
     let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
-    let modern_version = params.pointer("/_meta/io.modelcontextprotocol~1protocolVersion")
+    let modern_version = params
+        .pointer("/_meta/io.modelcontextprotocol~1protocolVersion")
         .and_then(Value::as_str);
     if let Some(version) = modern_version {
         if version != MODERN_PROTOCOL_VERSION {
-            return Some(rpc_error(id, -32602, format!("unsupported modern protocol version: {version}")));
+            return Some(rpc_error(
+                id,
+                -32602,
+                format!("unsupported modern protocol version: {version}"),
+            ));
         }
     }
     let modern = modern_version == Some(MODERN_PROTOCOL_VERSION);
     let result = match method {
         "ping" => Ok(json!({})),
         "server/discover" if modern => discover(),
-        "server/discover" => Err((-32602, "server/discover requires modern protocol metadata".into())),
+        "server/discover" => Err((
+            -32602,
+            "server/discover requires modern protocol metadata".into(),
+        )),
         "initialize" => initialize(&params),
         "tools/list" => Ok(tools_list(registry, modern)),
         "tools/call" => call_tool(&params, registry, terminals).await,
@@ -60,10 +68,15 @@ fn discover() -> Result<Value, (i64, String)> {
 }
 
 fn initialize(params: &Value) -> Result<Value, (i64, String)> {
-    let requested = params.get("protocolVersion").and_then(Value::as_str)
+    let requested = params
+        .get("protocolVersion")
+        .and_then(Value::as_str)
         .ok_or_else(|| (-32602, "initialize requires protocolVersion".to_owned()))?;
     if requested != LEGACY_PROTOCOL_VERSION {
-        return Err((-32602, format!("unsupported legacy protocol version: {requested}")));
+        return Err((
+            -32602,
+            format!("unsupported legacy protocol version: {requested}"),
+        ));
     }
     let selected = LEGACY_PROTOCOL_VERSION;
     Ok(json!({
@@ -75,13 +88,17 @@ fn initialize(params: &Value) -> Result<Value, (i64, String)> {
 }
 
 fn tools_list(registry: &ToolRegistry) -> Value {
-    let tools: Vec<Value> = registry.list().into_iter()
+    let tools: Vec<Value> = registry
+        .list()
+        .into_iter()
         .filter(|tool| tool.state == ToolState::Available)
-        .map(|tool| json!({
-            "name":tool.name,
-            "description":tool.description,
-            "inputSchema":tool.input_schema,
-        }))
+        .map(|tool| {
+            json!({
+                "name":tool.name,
+                "description":tool.description,
+                "inputSchema":tool.input_schema,
+            })
+        })
         .collect();
     json!({"tools":tools,"ttlMs":5_000,"cacheScope":"private"})
 }
@@ -91,10 +108,16 @@ async fn call_tool(
     registry: &ToolRegistry,
     terminals: &TerminalManager,
 ) -> Result<Value, (i64, String)> {
-    let name = params.get("name").and_then(Value::as_str)
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
         .ok_or_else(|| (-32602, "tools/call requires params.name".to_owned()))?;
-    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-    let definition = registry.get(name)
+    let arguments = params
+        .get("arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let definition = registry
+        .get(name)
         .ok_or_else(|| (-32602, format!("unknown tool: {name}")))?;
     if definition.state != ToolState::Available {
         return Ok(tool_error(format!("tool is not available: {name}")));
@@ -103,7 +126,10 @@ async fn call_tool(
     match engines::execute(name, arguments, terminals).await {
         Ok(result) => {
             if let Some(data) = result.get("data_base64").and_then(Value::as_str) {
-                let mime = result.get("mime_type").and_then(Value::as_str).unwrap_or("image/png");
+                let mime = result
+                    .get("mime_type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("image/png");
                 Ok(json!({
                     "content":[{"type":"image","data":data,"mimeType":mime}],
                     "structuredContent":{"mime_type":mime,"size_bytes":result["size_bytes"]},
@@ -146,18 +172,30 @@ mod tests {
             "jsonrpc":"2.0","id":1,"method":"server/discover",
             "params":{"_meta":{"io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION}}
         }), &registry, &terminals).await.unwrap();
-        assert_eq!(response["result"]["protocolVersions"][0], MODERN_PROTOCOL_VERSION);
+        assert_eq!(
+            response["result"]["protocolVersions"][0],
+            MODERN_PROTOCOL_VERSION
+        );
     }
 
     #[tokio::test]
     async fn legacy_initialize_returns_handshake_capabilities() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
-        let response = handle(json!({
-            "jsonrpc":"2.0","id":"init","method":"initialize",
-            "params":{"protocolVersion":LEGACY_PROTOCOL_VERSION}
-        }), &registry, &terminals).await.unwrap();
-        assert_eq!(response["result"]["protocolVersion"], LEGACY_PROTOCOL_VERSION);
+        let response = handle(
+            json!({
+                "jsonrpc":"2.0","id":"init","method":"initialize",
+                "params":{"protocolVersion":LEGACY_PROTOCOL_VERSION}
+            }),
+            &registry,
+            &terminals,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            response["result"]["protocolVersion"],
+            LEGACY_PROTOCOL_VERSION
+        );
         assert!(response["result"]["capabilities"]["tools"].is_object());
     }
 
@@ -165,7 +203,12 @@ mod tests {
     async fn notifications_do_not_receive_responses() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
-        let response = handle(json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &registry, &terminals).await;
+        let response = handle(
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            &registry,
+            &terminals,
+        )
+        .await;
         assert!(response.is_none());
     }
 
@@ -173,12 +216,18 @@ mod tests {
     async fn tools_call_executes_through_the_shared_registry() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
-        let response = handle(json!({
-            "jsonrpc":"2.0",
-            "id":7,
-            "method":"tools/call",
-            "params":{"name":"system_info","arguments":{}}
-        }), &registry, &terminals).await.unwrap();
+        let response = handle(
+            json!({
+                "jsonrpc":"2.0",
+                "id":7,
+                "method":"tools/call",
+                "params":{"name":"system_info","arguments":{}}
+            }),
+            &registry,
+            &terminals,
+        )
+        .await
+        .unwrap();
         assert_eq!(response["id"], 7);
         assert_eq!(response["result"]["isError"], false);
         assert!(response["result"]["structuredContent"]["os"].is_string());
