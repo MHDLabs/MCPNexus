@@ -1,0 +1,15 @@
+[package]
+name = "mcpnexus-dashboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2" }
+
+[dependencies]
+mcpnexus-core = { path = "../mcpnexus-core" }
+serde_json.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+tokio.workspace = true
+uuid.workspace = true
