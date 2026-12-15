@@ -1,5 +1,5 @@
 export interface Env {
-  RELAY: DurableObjectNamespace<Relay>;
+  RELAY: DurableObjectNamespace;
   MCPNEXUS_AUTH_TOKEN: string;
 }
 
