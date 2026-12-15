@@ -1,0 +1,265 @@
+use serde_json::{Value, json};
+use std::{fs, path::Path, process::Stdio, time::Duration};
+use tokio::process::Command;
+
+const MAX_TEXT_BYTES: u64 = 1_048_576;
+const MAX_SEARCH_ENTRIES: usize = 5_000;
+
+pub async fn execute(name: &str, args: Value) -> Result<Value, String> {
+    match name {
+        "system_info" => system_info().await,
+        "system_resource_usage" => resource_usage().await,
+        "system_list_services" => list_services().await,
+        "system_service_action" => service_action(&args).await,
+        "files_list" => files_list(&args).await,
+        "files_read" => files_read(&args).await,
+        "files_write" => files_write(&args).await,
+        "files_search" => files_search(&args).await,
+        "files_delete" => files_delete(&args).await,
+        "process_list" => process_list(),
+        "process_get_info" => process_info(&args),
+        "process_kill" => process_kill(&args),
+        "terminal_execute_command" => execute_command(&args).await,
+        _ => Err(format!("tool has no execution handler: {name}")),
+    }
+}
+
+fn required_string<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
+    args.get(key).and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| format!("missing or invalid string argument: {key}"))
+}
+
+async fn system_info() -> Result<Value, String> {
+    let os_release = tokio::fs::read_to_string("/etc/os-release").await.unwrap_or_default();
+    let kernel = tokio::fs::read_to_string("/proc/sys/kernel/osrelease").await.unwrap_or_default();
+    let hostname = tokio::fs::read_to_string("/etc/hostname").await.unwrap_or_default();
+    let pretty_name = os_release.lines()
+        .find(|line| line.starts_with("PRETTY_NAME="))
+        .map(|line| line.trim_start_matches("PRETTY_NAME=").trim_matches('"').to_owned());
+    Ok(json!({
+        "os": std::env::consts::OS,
+        "architecture": std::env::consts::ARCH,
+        "distribution": pretty_name,
+        "kernel": kernel.trim(),
+        "hostname": hostname.trim(),
+    }))
+}
+
+async fn resource_usage() -> Result<Value, String> {
+    let first = tokio::fs::read_to_string("/proc/stat").await.map_err(|e| e.to_string())?;
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let second = tokio::fs::read_to_string("/proc/stat").await.map_err(|e| e.to_string())?;
+    let cpu_percent = cpu_usage(&first, &second);
+    let memory = tokio::fs::read_to_string("/proc/meminfo").await.map_err(|e| e.to_string())?;
+    let mut total_kb = 0u64;
+    let mut available_kb = 0u64;
+    for line in memory.lines() {
+        if let Some(value) = line.strip_prefix("MemTotal:") {
+            total_kb = value.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        } else if let Some(value) = line.strip_prefix("MemAvailable:") {
+            available_kb = value.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        }
+    }
+    let load = tokio::fs::read_to_string("/proc/loadavg").await.unwrap_or_default();
+    Ok(json!({
+        "cpu_usage_percent": cpu_percent,
+        "memory_total_bytes": total_kb * 1024,
+        "memory_available_bytes": available_kb * 1024,
+        "memory_used_bytes": total_kb.saturating_sub(available_kb) * 1024,
+        "load_average": load.split_whitespace().take(3).collect::<Vec<_>>(),
+        "sample_interval_ms": 150,
+    }))
+}
+
+fn cpu_usage(before: &str, after: &str) -> Option<f64> {
+    fn counters(input: &str) -> Option<(u64, u64)> {
+        let line = input.lines().find(|line| line.starts_with("cpu "))?;
+        let values: Vec<u64> = line.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
+        if values.len() < 4 { return None; }
+        let idle = values[3] + values.get(4).copied().unwrap_or(0);
+        Some((values.iter().sum(), idle))
+    }
+    let (total_a, idle_a) = counters(before)?;
+    let (total_b, idle_b) = counters(after)?;
+    let total = total_b.checked_sub(total_a)?;
+    let idle = idle_b.checked_sub(idle_a)?;
+    if total == 0 { None } else { Some(((total - idle) as f64 / total as f64) * 100.0) }
+}
+
+async fn files_list(args: &Value) -> Result<Value, String> {
+    let path = required_string(args, "path")?;
+    let mut dir = tokio::fs::read_dir(path).await.map_err(|e| format!("cannot list {path}: {e}"))?;
+    let mut entries = Vec::new();
+    while let Some(entry) = dir.next_entry().await.map_err(|e| e.to_string())? {
+        let metadata = entry.metadata().await.map_err(|e| e.to_string())?;
+        entries.push(json!({
+            "name": entry.file_name().to_string_lossy(),
+            "path": entry.path(),
+            "kind": if metadata.is_dir() { "directory" } else if metadata.is_file() { "file" } else { "other" },
+            "size_bytes": metadata.len(),
+        }));
+        if entries.len() >= 2_000 { break; }
+    }
+    entries.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    Ok(json!({"path":path,"entries":entries,"truncated":entries.len() >= 2_000}))
+}
+
+async fn files_read(args: &Value) -> Result<Value, String> {
+    let path = required_string(args, "path")?;
+    let metadata = tokio::fs::metadata(path).await.map_err(|e| e.to_string())?;
+    if !metadata.is_file() { return Err("path is not a regular file".into()); }
+    if metadata.len() > MAX_TEXT_BYTES { return Err("file exceeds the 1 MiB text-read limit".into()); }
+    let content = tokio::fs::read_to_string(path).await.map_err(|e| format!("cannot read UTF-8 text file: {e}"))?;
+    Ok(json!({"path":path,"content":content,"size_bytes":metadata.len()}))
+}
+
+async fn files_write(args: &Value) -> Result<Value, String> {
+    let path = required_string(args, "path")?;
+    let content = args.get("content").and_then(Value::as_str)
+        .ok_or_else(|| "missing string argument: content".to_owned())?;
+    if content.len() as u64 > MAX_TEXT_BYTES { return Err("content exceeds the 1 MiB write limit".into()); }
+    tokio::fs::write(path, content).await.map_err(|e| format!("cannot write {path}: {e}"))?;
+    Ok(json!({"path":path,"written_bytes":content.len()}))
+}
+
+async fn files_search(args: &Value) -> Result<Value, String> {
+    let root = required_string(args, "path")?;
+    let query = required_string(args, "query")?.to_lowercase();
+    let root_path = Path::new(root).to_path_buf();
+    let query_owned = query.clone();
+    let results = tokio::task::spawn_blocking(move || {
+        let mut stack = vec![root_path];
+        let mut matches = Vec::new();
+        let mut visited = 0usize;
+        while let Some(directory) = stack.pop() {
+            let Ok(entries) = fs::read_dir(directory) else { continue; };
+            for entry in entries.flatten() {
+                visited += 1;
+                if visited > MAX_SEARCH_ENTRIES { return (matches, true); }
+                let path = entry.path();
+                let file_name = entry.file_name().to_string_lossy().to_lowercase();
+                if file_name.contains(&query_owned) { matches.push(path.clone()); }
+                if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
+                    stack.push(path);
+                }
+            }
+        }
+        (matches, false)
+    }).await.map_err(|e| e.to_string())?;
+    Ok(json!({"matches":results.0,"visited_entries_limit":results.1,"max_entries":MAX_SEARCH_ENTRIES}))
+}
+
+async fn files_delete(args: &Value) -> Result<Value, String> {
+    let path = required_string(args, "path")?;
+    let metadata = tokio::fs::symlink_metadata(path).await.map_err(|e| e.to_string())?;
+    if metadata.is_dir() { return Err("refusing to delete a directory with files_delete".into()); }
+    tokio::fs::remove_file(path).await.map_err(|e| format!("cannot delete {path}: {e}"))?;
+    Ok(json!({"path":path,"deleted":true}))
+}
+
+async fn execute_command(args: &Value) -> Result<Value, String> {
+    let program = required_string(args, "command")?;
+    let arguments = args.get("args").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut command = Command::new(program);
+    for argument in arguments {
+        let value = argument.as_str().ok_or_else(|| "all command args must be strings".to_owned())?;
+        command.arg(value);
+    }
+    if let Some(cwd) = args.get("cwd").and_then(Value::as_str) { command.current_dir(cwd); }
+    let timeout_ms = args.get("timeout_ms").and_then(Value::as_u64).unwrap_or(30_000).clamp(100, 120_000);
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    let started = std::time::Instant::now();
+    let output = tokio::time::timeout(Duration::from_millis(timeout_ms), command.output()).await
+        .map_err(|_| format!("command timed out after {timeout_ms} ms"))?
+        .map_err(|e| format!("could not execute {program}: {e}"))?;
+    Ok(json!({
+        "command":program,
+        "exit_code":output.status.code(),
+        "success":output.status.success(),
+        "stdout":String::from_utf8_lossy(&output.stdout),
+        "stderr":String::from_utf8_lossy(&output.stderr),
+        "duration_ms":started.elapsed().as_millis(),
+    }))
+}
+
+fn process_list() -> Result<Value, String> {
+    let entries = fs::read_dir("/proc").map_err(|e| e.to_string())?;
+    let mut processes = Vec::new();
+    for entry in entries.flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<u32>().ok()) else { continue; };
+        if let Ok(process) = read_process(pid) { processes.push(process); }
+        if processes.len() >= 1_000 { break; }
+    }
+    processes.sort_by_key(|item| item["pid"].as_u64().unwrap_or(0));
+    Ok(json!({"processes":processes,"truncated":processes.len() >= 1_000}))
+}
+
+fn process_info(args: &Value) -> Result<Value, String> {
+    let pid = args.get("pid").and_then(Value::as_u64).ok_or_else(|| "missing numeric argument: pid".to_owned())?;
+    read_process(pid as u32)
+}
+
+fn read_process(pid: u32) -> Result<Value, String> {
+    let base = format!("/proc/{pid}");
+    let name = fs::read_to_string(format!("{base}/comm")).map_err(|e| e.to_string())?;
+    let status = fs::read_to_string(format!("{base}/status")).unwrap_or_default();
+    let cmdline = fs::read(format!("{base}/cmdline")).unwrap_or_default();
+    let command = String::from_utf8_lossy(&cmdline).replace('\0', " ").trim().to_owned();
+    let memory_kb = status.lines().find_map(|line| line.strip_prefix("VmRSS:")
+        .and_then(|v| v.split_whitespace().next()).and_then(|v| v.parse::<u64>().ok()));
+    Ok(json!({"pid":pid,"name":name.trim(),"command":command,"resident_memory_bytes":memory_kb.map(|v|v*1024)}))
+}
+
+fn process_kill(args: &Value) -> Result<Value, String> {
+    let pid = args.get("pid").and_then(Value::as_i64).ok_or_else(|| "missing numeric argument: pid".to_owned())?;
+    if pid <= 1 || pid == std::process::id() as i64 { return Err("refusing to terminate PID 1 or the MCPNexus process".into()); }
+    let result = unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
+    if result != 0 { return Err(std::io::Error::last_os_error().to_string()); }
+    Ok(json!({"pid":pid,"signal":"SIGTERM","requested":true}))
+}
+
+async fn list_services() -> Result<Value, String> {
+    let user = systemctl_output(&["--user", "list-units", "--type=service", "--all", "--no-legend", "--no-pager"]).await;
+    let system = systemctl_output(&["list-units", "--type=service", "--all", "--no-legend", "--no-pager"]).await;
+    Ok(json!({"user_services":user,"system_services":system}))
+}
+
+async fn systemctl_output(args: &[&str]) -> Value {
+    match Command::new("systemctl").args(args).output().await {
+        Ok(output) if output.status.success() => json!({"available":true,"output":String::from_utf8_lossy(&output.stdout)}),
+        Ok(output) => json!({"available":false,"error":String::from_utf8_lossy(&output.stderr)}),
+        Err(error) => json!({"available":false,"error":error.to_string()}),
+    }
+}
+
+async fn service_action(args: &Value) -> Result<Value, String> {
+    let action = required_string(args, "action")?;
+    let service = required_string(args, "service")?;
+    if !["start", "stop", "restart"].contains(&action) { return Err("action must be start, stop, or restart".into()); }
+    let mut command = Command::new("systemctl");
+    if args.get("scope").and_then(Value::as_str).unwrap_or("user") == "user" { command.arg("--user"); }
+    let output = command.arg(action).arg(service).output().await.map_err(|e| e.to_string())?;
+    Ok(json!({
+        "service":service,"action":action,"success":output.status.success(),
+        "stdout":String::from_utf8_lossy(&output.stdout),
+        "stderr":String::from_utf8_lossy(&output.stderr),
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cpu_usage_uses_delta_between_samples() {
+        let before = "cpu  100 0 50 850 0 0 0 0 0 0";
+        let after = "cpu  150 0 70 880 0 0 0 0 0 0";
+        assert_eq!(cpu_usage(before, after), Some(70.0));
+    }
+
+    #[test]
+    fn cpu_usage_rejects_invalid_samples() {
+        assert_eq!(cpu_usage("bad", "bad"), None);
+    }
+}
