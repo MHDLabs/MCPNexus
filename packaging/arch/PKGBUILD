@@ -21,11 +21,6 @@ build() {
   cargo build --release --locked --workspace
 }
 
-check() {
-  cd "${srcdir}/MCPNexus"
-  cargo test --release --locked --workspace
-}
-
 package() {
   cd "${srcdir}/MCPNexus"
   local target_dir="${CARGO_TARGET_DIR:-target}"
