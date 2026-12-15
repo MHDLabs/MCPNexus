@@ -14,6 +14,9 @@ pub async fn handle(
 ) -> Option<Value> {
     let id = message.get("id").cloned();
     let method = message.get("method").and_then(Value::as_str);
+    if message.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+        return id.map(|id| rpc_error(id, -32600, "jsonrpc must be 2.0"));
+    }
     let Some(method) = method else {
         return id.map(|id| rpc_error(id, -32600, "invalid JSON-RPC request"));
     };
@@ -24,11 +27,20 @@ pub async fn handle(
     };
 
     let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
+    let modern_version = params.pointer("/_meta/io.modelcontextprotocol~1protocolVersion")
+        .and_then(Value::as_str);
+    if let Some(version) = modern_version {
+        if version != MODERN_PROTOCOL_VERSION {
+            return Some(rpc_error(id, -32602, format!("unsupported modern protocol version: {version}")));
+        }
+    }
+    let modern = modern_version == Some(MODERN_PROTOCOL_VERSION);
     let result = match method {
         "ping" => Ok(json!({})),
-        "server/discover" => discover(),
+        "server/discover" if modern => discover(),
+        "server/discover" => Err((-32602, "server/discover requires modern protocol metadata".into())),
         "initialize" => initialize(&params),
-        "tools/list" => Ok(tools_list(registry)),
+        "tools/list" => Ok(tools_list(registry, modern)),
         "tools/call" => call_tool(&params, registry, terminals).await,
         _ => return Some(rpc_error(id, -32601, format!("method not found: {method}"))),
     };
@@ -50,11 +62,10 @@ fn discover() -> Result<Value, (i64, String)> {
 fn initialize(params: &Value) -> Result<Value, (i64, String)> {
     let requested = params.get("protocolVersion").and_then(Value::as_str)
         .ok_or_else(|| (-32602, "initialize requires protocolVersion".to_owned()))?;
-    let selected = if requested == LEGACY_PROTOCOL_VERSION {
-        LEGACY_PROTOCOL_VERSION
-    } else {
-        LEGACY_PROTOCOL_VERSION
-    };
+    if requested != LEGACY_PROTOCOL_VERSION {
+        return Err((-32602, format!("unsupported legacy protocol version: {requested}")));
+    }
+    let selected = LEGACY_PROTOCOL_VERSION;
     Ok(json!({
         "protocolVersion":selected,
         "capabilities":{"tools":{"listChanged":false}},
