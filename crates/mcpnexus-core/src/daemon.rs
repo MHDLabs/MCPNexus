@@ -62,7 +62,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     };
     let (shutdown, _) = watch::channel(false);
     let registry = Arc::new(Mutex::new(
-        ToolRegistry::detect(&config.disabled_tools).await,
+        ToolRegistry::detect(&config.disabled_tools, config.security.mode).await,
     ));
     let runtime = Arc::new(Runtime {
         registry,
@@ -294,6 +294,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
         IpcAction::Status => {
             let relay = runtime.relay_state.read().await.clone();
             let firefox = runtime.firefox.status().await;
+            let security_mode = runtime.config.lock().await.security.mode.as_str();
             IpcResponse::success(
                 id,
                 json!({
@@ -302,8 +303,59 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                     "socket": runtime.paths.socket_file,
                     "relay": relay,
                     "firefox": firefox,
+                    "security_mode": security_mode,
                     "mcp": "dispatcher_ready",
                     "engines": "system_files_process_terminal_sway_partial"
+                }),
+            )
+        }
+        IpcAction::SecurityStatus => {
+            let config = runtime.config.lock().await;
+            IpcResponse::success(
+                id,
+                json!({
+                    "mode":config.security.mode.as_str(),
+                    "remote_control_enabled":config.security.mode == crate::config::SecurityMode::Trusted,
+                    "restricted_tools":crate::registry::restricted_remote_tool_names()
+                }),
+            )
+        }
+        IpcAction::SecuritySetMode { mode } => {
+            let config_snapshot = {
+                let mut config = runtime.config.lock().await;
+                config.security.mode = mode;
+                if let Err(error) = config.save(&runtime.paths) {
+                    return IpcResponse::failure(id, format!("failed to save security mode: {error}"));
+                }
+                config.clone()
+            };
+            let mut registry = ToolRegistry::detect(
+                &config_snapshot.disabled_tools,
+                config_snapshot.security.mode,
+            )
+            .await;
+            if runtime.firefox.status().await["extension_ready"]
+                .as_bool()
+                .unwrap_or(false)
+            {
+                for name in [
+                    "firefox_tabs_list",
+                    "firefox_tab_activate",
+                    "firefox_tab_navigate",
+                    "firefox_tab_close",
+                    "firefox_page_read",
+                    "firefox_element_click",
+                    "firefox_form_fill",
+                ] {
+                    registry.mark_available(name);
+                }
+            }
+            *runtime.registry.lock().await = registry;
+            IpcResponse::success(
+                id,
+                json!({
+                    "mode":mode.as_str(),
+                    "remote_control_enabled":mode == crate::config::SecurityMode::Trusted
                 }),
             )
         }
