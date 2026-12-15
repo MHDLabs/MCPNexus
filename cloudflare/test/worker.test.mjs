@@ -66,7 +66,7 @@ test("MCP rejects foreign browser origins", async () => {
       accept: "application/json, text/event-stream",
       origin: "https://attacker.example",
     },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } } }),
   }), env);
   assert.equal(response.status, 403);
 });
@@ -86,7 +86,7 @@ test("daemon relay credential cannot invoke the public MCP endpoint", async () =
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
     },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } } }),
   }), env);
   assert.equal(response.status, 401);
 });
@@ -94,7 +94,7 @@ test("daemon relay credential cannot invoke the public MCP endpoint", async () =
 test("MCP rejects missing bearer credentials", async () => {
   const response = await worker.fetch(request("/mcp", {
     headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } } }),
   }), env);
   assert.equal(response.status, 401);
 });
@@ -127,7 +127,7 @@ test("MCP rejects an incomplete Accept header", async () => {
     jsonrpc: "2.0",
     id: "init-accept",
     method: "initialize",
-    params: { protocolVersion: "2025-11-25" },
+    params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } },
   };
   const onlyJson = await worker.fetch(request("/mcp", {
     headers: legacyHeaders({ accept: "application/json" }),
@@ -147,7 +147,7 @@ test("MCP rejects foreign or malformed Origin headers", async () => {
     jsonrpc: "2.0",
     id: "origin-check",
     method: "initialize",
-    params: { protocolVersion: "2025-11-25" },
+    params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } },
   };
   const foreign = await worker.fetch(request("/mcp", {
     headers: legacyHeaders({ origin: "https://attacker.example" }),
@@ -167,7 +167,7 @@ test("MCP rejects request bodies larger than 2 MiB", async () => {
     jsonrpc: "2.0",
     id: "large",
     method: "initialize",
-    params: { protocolVersion: "2025-11-25" },
+    params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } },
     data: "x".repeat(2 * 1024 * 1024),
   });
   const response = await worker.fetch(request("/mcp", {
@@ -183,7 +183,7 @@ test("legacy initialize is forwarded and returns the MCP response", async () => 
     jsonrpc: "2.0",
     id: "init-1",
     method: "initialize",
-    params: { protocolVersion: "2025-11-25" },
+    params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "MCPNexus test client", version: "1.0.0" } },
   };
   const response = await worker.fetch(request("/mcp", {
     headers: legacyHeaders(),
