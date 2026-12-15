@@ -1,4 +1,7 @@
-use crate::{AppConfig, AppPaths, IpcAction, IpcRequest, IpcResponse, ToolRegistry, ToolState, firefox::FirefoxManager};
+use crate::{
+    AppConfig, AppPaths, IpcAction, IpcRequest, IpcResponse, ToolRegistry, ToolState,
+    firefox::FirefoxManager,
+};
 use serde_json::{Value, json};
 use std::{fs, io, sync::Arc, time::Duration};
 use tokio::{
@@ -246,9 +249,7 @@ async fn handle_firefox_host(
         line.clear();
     }
 
-    let disconnected = manager
-        .disconnect(&connection_id, disconnect_reason)
-        .await;
+    let disconnected = manager.disconnect(&connection_id, disconnect_reason).await;
     if disconnected {
         let mut registry = registry.lock().await;
         for name in [
@@ -352,7 +353,9 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                 }
                 ToolState::Available => {}
             }
-            match crate::engines::execute(&name, arguments, &runtime.terminals, &runtime.firefox).await {
+            match crate::engines::execute(&name, arguments, &runtime.terminals, &runtime.firefox)
+                .await
+            {
                 Ok(result) => IpcResponse::success(id, result),
                 Err(error) => IpcResponse::failure(id, error),
             }
@@ -380,7 +383,6 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -413,13 +415,13 @@ mod tests {
             "daemon_connected"
         );
 
-        write
-            .write_all(b"{\"type\":\"ready\"}\n")
-            .await
-            .unwrap();
+        write.write_all(b"{\"type\":\"ready\"}\n").await.unwrap();
         tokio::time::timeout(Duration::from_secs(2), async {
             loop {
-                if manager.status().await["extension_ready"].as_bool().unwrap_or(false) {
+                if manager.status().await["extension_ready"]
+                    .as_bool()
+                    .unwrap_or(false)
+                {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(5)).await;
@@ -428,7 +430,12 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            registry.lock().await.get("firefox_tabs_list").unwrap().state,
+            registry
+                .lock()
+                .await
+                .get("firefox_tabs_list")
+                .unwrap()
+                .state,
             ToolState::Available
         );
 
