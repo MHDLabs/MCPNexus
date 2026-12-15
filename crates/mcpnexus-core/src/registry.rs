@@ -533,16 +533,17 @@ mod tests {
     fn one_shot_command_execution_stays_restricted() {
         let mut registry = ToolRegistry::new(&[]);
         registry.security_mode = SecurityMode::Restricted;
-        registry.mark_unavailable(
-            "terminal_execute_command",
-            "remote control is restricted",
-        );
+        registry.mark_unavailable("terminal_execute_command", "remote control is restricted");
         registry.mark_available("terminal_execute_command");
         assert_eq!(
             registry.get("terminal_execute_command").unwrap().state,
             ToolState::Unavailable
         );
-        assert!(registry.set_enabled("terminal_execute_command", true).is_err());
+        assert!(
+            registry
+                .set_enabled("terminal_execute_command", true)
+                .is_err()
+        );
     }
 
     #[test]
