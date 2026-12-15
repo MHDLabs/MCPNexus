@@ -54,6 +54,10 @@ pub struct ToolRegistry {
     security_mode: SecurityMode,
 }
 
+pub fn restricted_remote_tool_names() -> &'static [&'static str] {
+    RESTRICTED_REMOTE_TOOLS
+}
+
 impl ToolRegistry {
     pub fn new(disabled: &[String]) -> Self {
         let candidates = [
