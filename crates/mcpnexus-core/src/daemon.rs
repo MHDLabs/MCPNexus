@@ -1,4 +1,4 @@
-use crate::{AppConfig, AppPaths, IpcAction, IpcRequest, IpcResponse, ToolRegistry};
+use crate::{AppConfig, AppPaths, IpcAction, IpcRequest, IpcResponse, ToolRegistry, ToolState};
 use serde_json::json;
 use std::{fs, io, sync::Arc, time::Duration};
 use tokio::{
@@ -120,7 +120,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                     "socket": runtime.paths.socket_file,
                     "relay": if config.cloudflare.endpoint.is_some() { "configured" } else { "not_configured" },
                     "mcp": "not_started",
-                    "engines": "foundation_only"
+                    "engines": "system_files_process_terminal"
                 }),
             )
         }
@@ -146,6 +146,31 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
             match registry.get(&name) {
                 Some(tool) => IpcResponse::success(id, json!(tool)),
                 None => IpcResponse::failure(id, format!("unknown tool: {name}")),
+            }
+        }
+        IpcAction::ToolCall { name, arguments } => {
+            let definition = {
+                let registry = runtime.registry.lock().await;
+                registry.get(&name)
+            };
+            let Some(definition) = definition else {
+                return IpcResponse::failure(id, format!("unknown tool: {name}"));
+            };
+            match definition.state {
+                ToolState::Disabled => {
+                    return IpcResponse::failure(id, format!("tool is disabled: {name}"));
+                }
+                ToolState::Unavailable => {
+                    return IpcResponse::failure(
+                        id,
+                        definition.reason.unwrap_or_else(|| format!("tool is unavailable: {name}")),
+                    );
+                }
+                ToolState::Available => {}
+            }
+            match crate::engines::execute(&name, arguments).await {
+                Ok(result) => IpcResponse::success(id, result),
+                Err(error) => IpcResponse::failure(id, error),
             }
         }
         IpcAction::ToolsSetEnabled { name, enabled } => {
