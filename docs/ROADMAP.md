@@ -43,7 +43,7 @@ Exit criteria:
 
 ## Milestone 2 — CLI, headless management and optional TUI
 
-**Status: Planned**
+**Status: In progress — lifecycle, config, logs and initial tool management/call commands are implemented. Cloudflare, MCP and dashboard commands remain placeholders.**
 
 - Implement lifecycle, status, logs, configuration and tool commands.
 - Add Cloudflare and MCP management command groups as their backends become available.
@@ -55,7 +55,9 @@ Exit criteria: the product can be installed and managed meaningfully from a term
 
 ## Milestone 3 — Local system and filesystem engines
 
-**Status: Planned**
+**Status: In progress — initial Linux system, filesystem, process and terminal engines are implemented; target-host verification pending.**
+
+Implemented: host/system resource information, systemd service listing/actions, filesystem list/read/write/name search/delete, Linux process list/inspection/SIGTERM, one-shot commands and managed interactive terminal sessions. File text and terminal session output are capped at 1 MiB. GitHub Actions format/tests/Clippy pass on Ubuntu; the Arch/SwayFX runtime remains unverified.
 
 - Implement host information and resource usage.
 - Implement filesystem listing, reading, writing, searching and deletion.
