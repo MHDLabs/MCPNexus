@@ -27,7 +27,7 @@ pub async fn handle(
         return None;
     };
 
-    if !id.is_string() && !id.is_number() {
+    if !id.is_string() && id.as_i64().is_none() && id.as_u64().is_none() {
         return Some(rpc_error(
             id,
             -32600,
@@ -553,6 +553,15 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(invalid_id["error"]["code"], -32600);
+        let fractional_id = handle(
+            json!({"jsonrpc":"2.0","id":1.5,"method":"tools/list"}),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
+        assert_eq!(fractional_id["error"]["code"], -32600);
 
         let invalid_params = handle(
             json!({"jsonrpc":"2.0","id":5,"method":"tools/list","params":[]}),

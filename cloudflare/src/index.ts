@@ -70,8 +70,16 @@ export default {
     } catch {
       return jsonError(null, -32700, "Invalid JSON", 400);
     }
-    if (payload.jsonrpc !== "2.0" || typeof payload.method !== "string") {
+    if (payload.jsonrpc !== "2.0" || typeof payload.method !== "string" || payload.method.length === 0) {
       return jsonError(payload.id ?? null, -32600, "Invalid JSON-RPC request", 400);
+    }
+    if (Object.hasOwn(payload, "id")
+      && typeof payload.id !== "string"
+      && !(typeof payload.id === "number" && Number.isInteger(payload.id))) {
+      return jsonError(payload.id ?? null, -32600, "JSON-RPC id must be a string or integer", 400);
+    }
+    if (payload.params !== undefined && !isRecord(payload.params)) {
+      return jsonError(payload.id ?? null, -32602, "MCP params must be an object", 400);
     }
 
     const modernVersion = payload.params?._meta?.["io.modelcontextprotocol/protocolVersion"];

@@ -203,6 +203,39 @@ test("legacy notifications return HTTP 202 without an RPC response", async () =>
   assert.equal(response.status, 202);
 });
 
+test("MCP rejects fractional JSON-RPC IDs and non-object params", async () => {
+  const fractional = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + clientToken,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-11-25",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1.5,
+      method: "tools/list",
+    }),
+  }), env);
+  assert.equal(fractional.status, 400);
+
+  const invalidParams = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + clientToken,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-11-25",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 10,
+      method: "tools/list",
+      params: [],
+    }),
+  }), env);
+  assert.equal(invalidParams.status, 400);
+});
+
 test("modern MCP rejects missing per-request client capabilities", async () => {
   const response = await worker.fetch(request("/mcp", {
     headers: {
