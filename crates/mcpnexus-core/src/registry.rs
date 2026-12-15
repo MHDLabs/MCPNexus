@@ -402,7 +402,10 @@ impl ToolRegistry {
                 );
             }
         }
-        if !crate::accessibility::status().await["available"].as_bool().unwrap_or(false) {
+        if !crate::accessibility::status().await["available"]
+            .as_bool()
+            .unwrap_or(false)
+        {
             for name in [
                 "accessibility_tree",
                 "accessibility_element_info",
