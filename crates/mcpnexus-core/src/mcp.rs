@@ -217,6 +217,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn tools_list_hides_unavailable_capabilities() {
+        let mut registry = ToolRegistry::new(&[]);
+        registry.mark_unavailable("desktop_click", "ydotool socket is missing");
+        let terminals = TerminalManager::default();
+        let response = handle(
+            json!({"jsonrpc":"2.0","id":9,"method":"tools/list"}),
+            &registry,
+            &terminals,
+        )
+        .await
+        .unwrap();
+        let tools = response["result"]["tools"].as_array().unwrap();
+        assert!(!tools.iter().any(|tool| tool["name"] == "desktop_click"));
+    }
+
+    #[tokio::test]
     async fn tools_call_executes_through_the_shared_registry() {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
