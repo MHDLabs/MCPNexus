@@ -10,7 +10,7 @@ Tools may be in one of three states:
 - **Disabled:** explicitly disabled in local configuration.
 - **Unavailable:** registered, but a required platform capability or helper is missing.
 
-Disabled and unavailable tools are omitted from MCP discovery. The daemon detects Sway IPC, Wayland, grim, wtype, ydotool and the ydotool daemon socket at startup. Scroll is separately gated on the installed ydotool exposing `mousemove --wheel`. Restart the daemon after changing desktop-session environment variables or helper availability.
+Disabled and unavailable tools are omitted from MCP discovery. Mutating tools are unavailable by default in restricted mode; a local user must explicitly enable trusted mode with `mhd-mcp security trust`. The daemon detects Sway IPC, Wayland, grim, wtype, ydotool, AT-SPI2 and the ydotool daemon socket at startup. Scroll is separately gated on the installed ydotool exposing `mousemove --wheel`. Restart the daemon after changing desktop-session environment variables or helper availability.
 
 ## System
 
