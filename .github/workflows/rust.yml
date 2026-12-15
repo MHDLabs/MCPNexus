@@ -26,3 +26,20 @@ jobs:
         run: cargo test --workspace --locked
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  cloudflare:
+    name: Cloudflare Worker typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        working-directory: cloudflare
+        run: npm install --no-audit --no-fund
+      - name: Type-check Worker
+        working-directory: cloudflare
+        run: npm run typecheck
