@@ -84,7 +84,16 @@ async function renderLogs() {
 }
 async function renderSettings() {
   const config = await call("get_config");
-  content.innerHTML = `<article class="card full"><h2>Local configuration</h2><div class="muted">Sensitive values are masked before the configuration is returned to the dashboard.</div><pre class="pre" style="margin-top:14px">${esc(config)}</pre></article><article class="card full" style="margin-top:14px"><h2>Runtime management</h2><div class="actions">${button("Start","start","primary")}${button("Stop","stop","danger")}${button("Restart","restart")}</div></article>`;
+  let status = {};
+  try { status = await call("get_status"); } catch {}
+  const mode = status.security_mode ?? "restricted";
+  const trusted = mode === "trusted";
+  content.innerHTML = `
+    <div class="grid">
+      <article class="card full"><div class="row"><h2>REMOTE-CONTROL SECURITY</h2><span class="status ${trusted ? "offline" : ""}">${trusted ? "Trusted mode" : "Restricted mode"}</span></div><div class="muted">Restricted mode blocks file writes/deletes, command execution, process termination, service management, desktop input, browser mutations and accessibility actions. Read-only tools remain available.</div><div class="actions">${button("Enable trusted mode","security-trust","danger")}${button("Restrict remote control","security-restrict","primary")}</div><p class="muted">Trusted mode gives any authenticated remote MCP client the ability to perform the enabled actions as your local user. Use it only with clients and credentials you trust.</p></article>
+      <article class="card full"><h2>Local configuration</h2><div class="muted">Sensitive values are masked before the configuration is returned to the dashboard.</div><pre class="pre" style="margin-top:14px">${esc(config)}</pre></article>
+      <article class="card full"><h2>Runtime management</h2><div class="actions">${button("Start","start","primary")}${button("Stop","stop","danger")}${button("Restart","restart")}</div></article>
+    </div>`;
 }
 async function renderDesktop() {
   let result, accessibility;
@@ -177,6 +186,16 @@ content.addEventListener("click",async event=>{
     try { notify(await call(cmd)); await render(); } catch {}
   }
   if(target.dataset.action==="refresh") render();
+  if(target.dataset.action==="security-trust" || target.dataset.action==="security-restrict") {
+    const mode=target.dataset.action==="security-trust" ? "trusted" : "restricted";
+    if(mode==="trusted" && !confirm("Enable trusted remote control? Authenticated remote clients will be able to modify files, execute commands and control desktop/browser applications.")) return;
+    try {
+      await invoke("security_set_mode",{mode});
+      await renderSettings();
+    } catch(error) {
+      alert(String(error));
+    }
+  }
   if(target.dataset.action?.startsWith("accessibility-")) {
     const action=target.dataset.action;
     const elementId=document.querySelector("#accessibility-element-id")?.value ?? "";
