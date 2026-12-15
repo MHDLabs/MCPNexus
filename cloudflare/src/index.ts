@@ -35,7 +35,8 @@ export default {
         headers: { Allow: "POST" },
       });
     }
-    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (contentType !== "application/json") {
       return new Response("Content-Type must be application/json", { status: 415 });
     }
 
