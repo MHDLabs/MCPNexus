@@ -134,7 +134,11 @@ Every exposed tool must define a stable unique name, description, required and o
 
 The Tool Registry is the source of truth for MCP discovery, invocation and dashboard inspection. Do not duplicate schemas across interfaces.
 
-## 13. Approved MVP delivery order
+## 13. Implementation snapshot
+
+The initial Tool Registry source currently contains four system/filesystem candidate definitions. They are reported as unavailable until their owning engines exist; registering a schema does not imply the operation is implemented. No local engine capability is currently marked as verified.
+
+## 14. Approved MVP delivery order
 
 All capability groups above are included in the approved MVP. Implementation is phased to establish a working foundation and end-to-end path:
 
