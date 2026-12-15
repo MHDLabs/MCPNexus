@@ -1,204 +1,165 @@
 # Implementation Roadmap
 
-## Status
+## Approved scope and current status
 
-This roadmap describes the intended implementation sequence. All milestones are **Planned** at the time this document was written. It is not a claim that implementation or testing has already happened.
+**Product scope: Approved. Target platform: Arch Linux + SwayFX + Wayland + Firefox. Implementation status: Not started.**
 
-The roadmap prioritizes a working local runtime and a complete MCP request path before polishing secondary interfaces or expanding platform support.
+The full product scope is approved, including the Rust Core, all local engines, CLI/headless operation, Firefox integration, user-owned Cloudflare relay, MCP endpoint, and Tauri dashboard with system tray. Milestone statuses below describe implementation progress, not approval status.
+
+The goal is to deliver the complete product in coherent vertical slices. The dashboard is part of the MVP; it follows the Core management API so that the GUI and CLI share one runtime rather than implementing behavior twice.
 
 ## Milestone 0 — Product and architecture baseline
 
-**Status: Documentation completed**
+**Status: Completed (documentation and approval)**
 
-Scope:
+- Define product purpose, boundaries and non-goals.
+- Record the cloud AI / local execution split.
+- Define user-owned Cloudflare relay architecture.
+- Define shared Rust Core, CLI, Tauri dashboard and local engine responsibilities.
+- Catalogue capabilities and MCP tool groups.
+- Confirm the initial target platform and full MVP scope.
 
-- Define product purpose and non-goals.
-- Record the cloud/local execution split.
-- Define the Cloudflare BYO-account relay direction.
-- Define Rust Core, CLI, Tauri dashboard, and local engine boundaries.
-- Catalogue planned tools.
-- Define implementation phases and acceptance criteria.
+Exit criteria: product scope, architecture, decisions and implementation sequence are documented.
 
-Exit criteria:
-
-- The product scope is documented.
-- Architecture and major decisions are recorded.
-- Planned features are clearly distinguished from implemented features.
-
-## Milestone 1 — Rust Core and CLI foundation
+## Milestone 1 — Rust workspace, Core and daemon foundation
 
 **Status: Planned**
 
-Scope:
-
-- Establish the Rust Core crate/module boundaries.
-- Define configuration and local state models.
-- Define daemon lifecycle and single-instance behavior.
-- Define the local IPC interface used by CLI and dashboard.
-- Implement a shared Tool Registry model and tool schema representation.
-- Establish structured logging and status reporting.
-- Create the first CLI commands for start, stop, restart, status, and logs.
-- Ensure the daemon and CLI work without Tauri.
+- Establish a lightweight Rust workspace and crate/module boundaries.
+- Define shared configuration, state, errors and structured logging.
+- Implement daemon lifecycle, graceful shutdown and single-instance behavior.
+- Implement local IPC for CLI and dashboard clients.
+- Implement the shared Tool Registry and tool schema model.
+- Add capability discovery and component health reporting.
+- Keep the headless Core independent from Tauri and WebKit.
 
 Exit criteria:
+- Daemon starts, reports state and shuts down predictably.
+- A second client attaches to the existing Core instead of starting a duplicate.
+- Tool metadata and availability come from one registry.
+- Core builds and runs without a graphical session.
 
-- The daemon can start and stop predictably.
-- The CLI can inspect and manage the daemon.
-- A second GUI client can connect without creating a duplicate Core instance.
-- Tool definitions can be listed and inspected from the same registry used by execution.
-- Headless operation does not require WebKit, Tauri, or a graphical session.
-
-## Milestone 2 — Initial local engines
+## Milestone 2 — CLI, headless management and optional TUI
 
 **Status: Planned**
 
-Scope:
+- Implement lifecycle, status, logs, configuration and tool commands.
+- Add Cloudflare and MCP management command groups as their backends become available.
+- Support foreground daemon operation for service managers and headless hosts.
+- Add optional Ratatui TUI only if it remains lightweight and useful.
+- Ensure GUI-specific dependencies are not pulled into the headless build.
 
-- Implement system information and resource reporting.
-- Implement the first filesystem operations.
-- Integrate Sway IPC for window listing and focus where supported.
-- Investigate and implement a reliable single screenshot flow through PipeWire/ScreenCast portal.
-- Validate pointer and keyboard input support on the target SwayFX session.
-- Add capability detection and clear unavailable states.
-- Add local engine tests and integration checks.
+Exit criteria: the product can be installed and managed meaningfully from a terminal without Tauri.
 
-Exit criteria:
-
-- The Core can invoke real local tools and return structured results.
-- At least one desktop capability works on the target SwayFX environment.
-- Unsupported platform capabilities are reported honestly.
-- Engine failures do not crash the daemon or corrupt request state.
-
-## Milestone 3 — Firefox integration
+## Milestone 3 — Local system and filesystem engines
 
 **Status: Planned**
 
-Scope:
+- Implement host information and resource usage.
+- Implement filesystem listing, reading, writing, searching and deletion.
+- Implement process inspection and lifecycle operations.
+- Implement service inspection and supported actions.
+- Implement one-shot command execution and managed terminal sessions.
+- Define bounded outputs, timeouts, exit status and session lifecycle.
 
-- Define the WebExtension/native-host message contract.
-- Package or install the Firefox extension.
-- Register the Native Messaging host.
-- Connect the extension to the local Core.
-- Implement browser connection state and tab listing.
-- Add tab navigation and basic page inspection.
-- Add element interaction and form operations incrementally.
+Exit criteria: the Core can invoke and return real system, filesystem, process and terminal results with stable errors.
 
-Exit criteria:
-
-- MCPNexus can detect whether the extension and native host are connected.
-- It can inspect and operate the user's real Firefox session.
-- Browser failures are isolated from the rest of the Core.
-- The extension and native host have documented installation and troubleshooting steps.
-
-## Milestone 4 — Cloudflare provisioning and local bridge
+## Milestone 4 — SwayFX desktop and accessibility engines
 
 **Status: Planned**
 
-Scope:
+- Integrate Sway IPC for window listing, inspection, focus and supported management.
+- Implement single screenshot capture using the available PipeWire/ScreenCast portal path.
+- Implement pointer and keyboard input using protocols actually supported by the target compositor/session.
+- Integrate AT-SPI2 for accessibility tree inspection and semantic actions where applications expose them.
+- Detect unavailable protocols and dependencies at runtime.
+- Keep screenshot and input operations independent so a missing capability does not disable unrelated tools.
 
-- Define the Cloudflare resource layout.
-- Implement local account/token configuration for provisioning.
-- Create or update the Worker and Durable Object resources.
-- Deploy the Worker endpoint.
-- Implement the outbound WebSocket bridge.
-- Track connection lifecycle and reconnect after recoverable failures.
-- Expose deployment and relay status to the CLI.
+Exit criteria: supported desktop operations work on the target SwayFX session and unsupported operations return clear capability errors.
 
-Exit criteria:
-
-- A user can provision the relay in their own Cloudflare account.
-- The local daemon can connect outbound to the relay.
-- The relay can distinguish connected and disconnected local runtimes.
-- No inbound port forwarding or central MHDLabs VPS is required.
-
-## Milestone 5 — MCP endpoint and end-to-end tool calls
+## Milestone 5 — Firefox integration
 
 **Status: Planned**
 
-Scope:
+- Build the Firefox WebExtension and Rust Native Messaging host.
+- Define and test the extension/native-host message contract.
+- Connect to the user's actual Firefox profile/session.
+- Implement browser status, tab listing, tab switching and navigation.
+- Implement page inspection, element interaction and form filling incrementally.
+- Document installation, registration and troubleshooting.
 
-- Implement the Worker-facing MCP Streamable HTTP endpoint.
-- Implement MCP initialization and tool discovery.
-- Connect MCP tool calls to the Durable Object relay.
-- Correlate multiple in-flight requests and responses.
-- Dispatch to the local Tool Registry.
-- Return structured results and stable errors.
-- Test with at least one real compatible MCP client.
-- Document client configuration.
+Exit criteria: MCPNexus can detect the real Firefox connection and operate the user's active browser session.
 
-Exit criteria:
-
-- A cloud MCP client can connect to the user's endpoint.
-- It can discover the actual tools available on the local runtime.
-- It can invoke a local tool and receive its real result.
-- Disconnected, unavailable, invalid, and timed-out states return understandable errors.
-- The complete cloud-to-local-to-cloud path is repeatably testable.
-
-This is the central MVP proof point.
-
-## Milestone 6 — Tauri dashboard and system tray
+## Milestone 6 — Cloudflare provisioning and relay bridge
 
 **Status: Planned**
 
-Scope:
+- Implement local Cloudflare account configuration and resource provisioning.
+- Create/update the user's Worker and Durable Object.
+- Deploy the Worker endpoint and report its URL.
+- Implement the local outbound WebSocket bridge.
+- Implement request IDs, correlation, concurrent pending calls and timeouts.
+- Handle disconnects, reconnects, stale requests and offline state.
+- Expose deployment and relay state through Core and CLI.
 
-- Build a lightweight Tauri 2 local management app.
-- Connect the frontend to the existing daemon API.
-- Add overview, Cloudflare, desktop, Firefox, tool, connection, log, and settings views.
-- Add a Sway-compatible system tray experience.
-- Keep the daemon running when the dashboard window is hidden or closed to tray.
-- Add explicit pause, resume, restart, and quit actions.
-- Add optional startup integration.
+Exit criteria: the user's local daemon connects to resources in their own Cloudflare account without inbound port forwarding or a central VPS.
 
-Exit criteria:
-
-- The dashboard displays the same state as the CLI.
-- Closing the window does not unexpectedly stop the daemon.
-- Tray actions operate on the existing daemon.
-- The app remains usable on the target SwayFX setup with an appropriate StatusNotifier host.
-- GUI code does not become a second implementation of Core logic.
-
-## Milestone 7 — Product integration and release preparation
+## Milestone 7 — MCP endpoint and complete remote tool path
 
 **Status: Planned**
 
-Scope:
+- Implement the Worker MCP Streamable HTTP endpoint against a pinned protocol revision.
+- Implement initialization, tool discovery, tool calls and protocol errors.
+- Route calls through the Durable Object to the local bridge.
+- Dispatch through the same local Tool Registry used by CLI and dashboard.
+- Return text, structured data and image results where appropriate.
+- Verify with at least one real compatible MCP client and a documented compatibility matrix.
 
-- Complete the documented MVP tool set selected for release.
-- Verify setup, upgrade, restart, and uninstall flows.
-- Verify relay recovery after network interruptions.
-- Verify daemon behavior across login/session lifecycle.
+Exit criteria: a cloud MCP client can discover and invoke real local tools through the user's relay and receive correct results and useful offline/error responses.
+
+## Milestone 8 — Tauri dashboard and system tray
+
+**Status: Planned**
+
+- Build a lightweight Tauri 2 local desktop application.
+- Connect it to the existing Core management IPC/API.
+- Implement Overview, Cloudflare, Desktop, Firefox, Terminal, MCP Tools, Connections, Logs/Activity and Settings.
+- Implement tray menu actions: Open Dashboard, Pause/Resume, Restart, View Logs and Quit.
+- Keep the daemon alive when the window is hidden or closed to tray.
+- Add optional user-session startup.
+- Verify tray behavior with a compatible StatusNotifier host on SwayFX.
+
+Exit criteria: GUI and CLI show consistent state and manage the same daemon; hiding the window does not stop the service.
+
+## Milestone 9 — Integration, packaging and MVP release
+
+**Status: Planned**
+
+- Complete integration between every approved component.
+- Verify install, first-run setup, update, restart and uninstall flows.
+- Verify reconnect and recovery behavior.
+- Test the full cloud-client → relay → local engine → response path.
 - Measure resource usage on modest hardware.
-- Improve error messages and troubleshooting docs.
 - Prepare Arch-focused packaging and release documentation.
-- Review remaining hardening work for the next version.
+- Record remaining limitations and post-MVP work.
 
-Exit criteria:
-
-- Installation and first-run setup are documented and repeatable.
-- Core workflows pass integration testing.
-- Known limitations are documented.
-- The release does not claim unsupported platforms or unimplemented tools.
+Exit criteria: the complete approved MVP is usable on the target platform, documented, packaged and tested against its acceptance criteria.
 
 ## Post-MVP
 
-Potential follow-up work:
-
-- More Wayland compositors and desktop environments.
-- Additional Linux distributions and operating systems.
-- More browsers.
-- Improved live screen interaction.
-- Longer-running operations and progress updates.
-- More complete session recovery and observability.
-- Advanced policy, approval, and audit features.
-- Security hardening and broader deployment options.
-
-These items should be prioritized from real user needs after the MVP is complete.
+- Additional distributions, compositors, browsers and operating systems.
+- Multi-computer and multi-user scenarios.
+- Long-running jobs, progress streaming and advanced session recovery.
+- Advanced policy, approval, audit and security-hardening features.
+- Expanded diagnostics and usage analytics.
 
 ## Cross-phase rules
 
-- Keep the main branch as the primary integration branch unless the maintainers decide otherwise.
-- Prefer complete vertical slices over large disconnected subsystems.
-- Do not build a feature only in the dashboard; expose its state and behavior through the Core/CLI where appropriate.
-- Every milestone must update the documentation to match what was actually implemented.
-- Do not mark a feature implemented until its acceptance criteria have been tested.
+- Keep main as the primary integration branch unless explicitly changed.
+- Prefer complete vertical slices over disconnected scaffolding.
+- Do not ask for confirmation between ordinary implementation steps once the implementation task is authorized.
+- Do not mark a feature implemented until code and relevant tests exist.
+- Run builds and tests in the development environment; do not delegate routine local testing to the user.
+- Keep the application lightweight for the initial target hardware.
+- Update documentation alongside implementation.
+- Advanced hardening must not become a blocker for delivering the approved MVP; address immediate issues that would directly break functionality or cause data loss.
