@@ -12,7 +12,7 @@ The current executable name is **mhd-mcp**. The Tauri GUI is shipped as the sepa
 
 ## 3. Command groups
 
-Lifecycle, status, logs, configuration display, tools list/info/enable/disable/call, Cloudflare setup/status/deploy, MCP status/clients and dashboard launch have source implementations. Tool calls dispatch through the daemon's shared Tool Registry. Cloudflare deploy requires Node.js/npm and a user-authenticated Wrangler installation.
+Lifecycle, status, logs, configuration display, tools list/info/enable/disable/call, Cloudflare setup/status/deploy, MCP status/clients and dashboard launch have source implementations. Tool calls dispatch through the daemon's shared Tool Registry. Cloudflare deploy requires Node.js/npm and a user-authenticated Wrangler installation. The `cloudflare client-token` command explicitly reveals only the remote MCP client credential; the daemon relay credential is never printed.
 
 | Command | Purpose |
 | --- | --- |
@@ -25,7 +25,8 @@ Lifecycle, status, logs, configuration display, tools list/info/enable/disable/c
 | logs --follow | Stream new log entries |
 | cloudflare setup | Configure the user's Cloudflare deployment |
 | cloudflare status | Inspect deployment and relay state |
-| cloudflare deploy | Create or update the Worker deployment |
+| cloudflare deploy | Create or update the Worker deployment and upload both secrets |
+| cloudflare client-token | Print the MCP client Bearer token for client configuration |
 | tools list | List registered tools and availability |
 | tools info NAME | Show a tool's schema and metadata |
 | tools enable NAME | Enable a registered tool |

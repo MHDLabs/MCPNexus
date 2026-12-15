@@ -63,6 +63,8 @@ enum CloudflareCommands {
     Setup,
     Status,
     Deploy,
+    /// Print the MCP client credential for configuring a remote MCP client.
+    ClientToken,
 }
 #[derive(Subcommand)]
 enum SecurityCommands {
@@ -119,6 +121,7 @@ async fn main() -> Result<()> {
             CloudflareCommands::Setup => cloudflare_setup(&paths)?,
             CloudflareCommands::Status => cloudflare_status(&paths).await?,
             CloudflareCommands::Deploy => cloudflare_deploy(&paths).await?,
+            CloudflareCommands::ClientToken => cloudflare_client_token(&paths)?,
         },
         Commands::Security { command } => security_command(&paths, command).await?,
         Commands::Tools { command } => match command {
@@ -369,6 +372,19 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
     println!(
         "Run mhd-mcp cloudflare deploy to deploy the Worker and upload both credential secrets."
     );
+    Ok(())
+}
+
+fn cloudflare_client_token(paths: &AppPaths) -> Result<()> {
+    let config = AppConfig::load(paths)?;
+    let token = config
+        .cloudflare
+        .client_token
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before requesting the client token"))?;
+    println!("{token}");
+    eprintln!("Use this only as the Bearer token for trusted MCP clients. Never use or share the daemon relay token.");
     Ok(())
 }
 
