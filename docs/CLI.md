@@ -153,6 +153,14 @@ No Tauri runtime, webview, display server, or mouse interaction may be required 
 The relay health endpoint is public and contains operational status only; it does not expose the authentication token.
 
 
+## Security commands
+
+- `mhd-mcp security status` reports the active mode.
+- `mhd-mcp security trust` requires typing `TRUST` before enabling mutating remote actions.
+- `mhd-mcp security restrict` blocks mutating remote actions immediately.
+
+Restricted mode is the default for new and existing configurations without an explicit mode. Read-only tools remain available. Trusted mode is broad and grants all authenticated remote MCP clients access to the enabled mutating tools.
+
 ## Dashboard command
 
 `mhd-mcp dashboard` starts the local Tauri application. The GUI talks to the same daemon through local IPC; it does not start a second runtime. Closing the dashboard window hides it, and the tray menu can reopen it. The daemon remains independently managed by CLI/systemd.
