@@ -245,6 +245,48 @@ impl ToolRegistry {
                 json!({"type":"object","properties":{"node_id":{"type":"string"},"text":{"type":"string","maxLength":65536}},"required":["node_id","text"],"additionalProperties":false}),
             ),
             (
+                "accessibility_status",
+                "Report AT-SPI2 session bus availability.",
+                "accessibility",
+                json!({"type":"object","properties":{},"additionalProperties":false}),
+            ),
+            (
+                "accessibility_tree",
+                "Read a bounded snapshot of the AT-SPI2 accessibility tree.",
+                "accessibility",
+                json!({"type":"object","properties":{"max_depth":{"type":"integer","minimum":1,"maximum":20},"max_nodes":{"type":"integer","minimum":1,"maximum":1000}},"additionalProperties":false}),
+            ),
+            (
+                "accessibility_element_info",
+                "Inspect an accessible element by its bus and object-path ID.",
+                "accessibility",
+                json!({"type":"object","properties":{"element_id":{"type":"string"}},"required":["element_id"],"additionalProperties":false}),
+            ),
+            (
+                "accessibility_action",
+                "Invoke a named AT-SPI Action on an accessible element.",
+                "accessibility",
+                json!({"type":"object","properties":{"element_id":{"type":"string"},"action":{"type":"string"}},"required":["element_id","action"],"additionalProperties":false}),
+            ),
+            (
+                "accessibility_focus",
+                "Request keyboard focus for an accessible element.",
+                "accessibility",
+                json!({"type":"object","properties":{"element_id":{"type":"string"}},"required":["element_id"],"additionalProperties":false}),
+            ),
+            (
+                "accessibility_read_text",
+                "Read text from an element exposing the AT-SPI Text interface.",
+                "accessibility",
+                json!({"type":"object","properties":{"element_id":{"type":"string"}},"required":["element_id"],"additionalProperties":false}),
+            ),
+            (
+                "accessibility_set_text",
+                "Replace text in an element exposing AT-SPI EditableText.",
+                "accessibility",
+                json!({"type":"object","properties":{"element_id":{"type":"string"},"text":{"type":"string","maxLength":50000}},"required":["element_id","text"],"additionalProperties":false}),
+            ),
+            (
                 "firefox_status",
                 "Report Firefox Native Messaging host and extension status.",
                 "firefox",
@@ -356,6 +398,22 @@ impl ToolRegistry {
                 registry.mark_unavailable(
                     name,
                     "wtype and an active Wayland display are required for keyboard input",
+                );
+            }
+        }
+        let accessibility = crate::accessibility::status().await;
+        if !accessibility["available"].as_bool().unwrap_or(false) {
+            for name in [
+                "accessibility_tree",
+                "accessibility_element_info",
+                "accessibility_action",
+                "accessibility_focus",
+                "accessibility_read_text",
+                "accessibility_set_text",
+            ] {
+                registry.mark_unavailable(
+                    name,
+                    "AT-SPI2 session bus is not available or accessibility is disabled",
                 );
             }
         }
