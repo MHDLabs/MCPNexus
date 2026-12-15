@@ -10,7 +10,7 @@ MCPNexus connects cloud-based AI agents to a user's real computer. AI reasoning 
 
 **Scope approved — implementation in progress.**
 
-The first Rust workspace, shared Core foundation, Unix-socket IPC, daemon skeleton, Tool Registry and Clap CLI have been committed. This foundation has not yet been built or tested in a live development environment. Local engines, MCP transport, Cloudflare relay, Firefox integration and the Tauri dashboard remain in progress/planned until implemented and verified.
+The initial Rust workspace, shared Core foundation, Unix-socket IPC, daemon skeleton, Tool Registry and Clap CLI are committed. GitHub Actions currently passes formatting, workspace tests and Clippy on Ubuntu. The target Arch/SwayFX desktop runtime has not yet been tested; local engines, MCP transport, Cloudflare relay, Firefox integration and the Tauri dashboard remain unfinished.
 
 ## Product direction
 
