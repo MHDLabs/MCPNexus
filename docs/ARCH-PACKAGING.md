@@ -7,7 +7,11 @@ The repository includes an initial PKGBUILD at `packaging/arch/PKGBUILD` and a u
 The package installs:
 
 - `/usr/bin/mhd-mcp`
+- `/usr/bin/mcpnexus-dashboard`
+- `/usr/share/applications/mcpnexus.desktop` and the hicolor application icon
 - `/usr/lib/systemd/user/mcpnexus.service`
+- Firefox Native Messaging manifest under `/usr/lib/mozilla/native-messaging-hosts/`
+- Firefox extension source under `/usr/share/mcpnexus/firefox-extension/`
 - License and user documentation under `/usr/share/doc/mcpnexus`
 
 ## Build from a tagged source release
@@ -20,7 +24,7 @@ Build with a clean Arch build environment:
 makepkg --cleanbuild --syncdeps --check
 ```
 
-The package's `check()` function runs the workspace tests using the release profile. The GitHub Actions Arch job separately checks formatting, tests, Clippy and a release build.
+The package's `check()` function runs the workspace tests using the release profile. The GitHub Actions Arch job separately checks formatting, full-workspace tests, Clippy and release builds for both binaries; it uploads the binaries, PKGBUILD and SHA256 checksums as a workflow artifact.
 
 ## Run as a user service
 
@@ -33,7 +37,7 @@ mhd-mcp status
 mhd-mcp logs --follow
 ```
 
-The service runs as the logged-in user. It does not require root and inherits that user's environment. Desktop integrations require a graphical user session and its relevant environment variables (including `SWAYSOCK` for Sway IPC).
+The service runs as the logged-in user. It does not require root and inherits that user's environment. Desktop integrations require a graphical user session and its relevant environment variables (including `SWAYSOCK` for Sway IPC). The Tauri dashboard requires WebKitGTK/GTK and the system tray host. Firefox tools require Firefox, the installed Native Messaging manifest and the extension loaded into the user's profile.
 
 To stop and disable it:
 
