@@ -77,20 +77,44 @@ async fn command(command: &str) -> Result<Value, String> {
 }
 
 pub async fn capabilities() -> Result<Value, String> {
-    let socket = socket_path()?;
-    let version = ipc(GET_VERSION, "").await?;
+    let socket = env::var("SWAYSOCK").ok();
+    let version = if socket.is_some() {
+        ipc(GET_VERSION, "").await.ok()
+    } else {
+        None
+    };
+    let sway_available = version.is_some();
+    let wayland_available = env::var_os("WAYLAND_DISPLAY").is_some();
+    let grim_available = binary_available("grim");
+    let wtype_available = binary_available("wtype");
+    let ydotool_available = binary_available("ydotool");
+    let ydotool_socket = env::var_os("YDOTOOL_SOCKET")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("/tmp/.ydotool_socket"));
+    let pointer_socket_available = ydotool_socket.exists();
+
     Ok(json!({
-        "compositor": "sway-compatible",
+        "compositor": if sway_available { "sway-compatible" } else { "unavailable" },
+        "sway_ipc": sway_available,
         "socket": socket,
         "version": version,
-        "window_management": true,
-        "screenshot": binary_available("grim"),
-        "keyboard_input": binary_available("wtype"),
-        "pointer_input": binary_available("ydotool"),
+        "window_management": sway_available,
+        "screenshot": wayland_available && grim_available,
+        "keyboard_input": wayland_available && wtype_available,
+        "pointer_input": wayland_available && ydotool_available && pointer_socket_available,
+        "helpers": {
+            "grim": grim_available,
+            "wtype": wtype_available,
+            "ydotool": ydotool_available,
+            "ydotool_socket": pointer_socket_available
+        },
+        "wayland_display": wayland_available,
         "accessibility": false,
+        "error": if sway_available { Value::Null } else { json!("Sway IPC is not available in the current session") },
         "limitations": [
-            "Wayland capabilities are detected from the current session and installed helpers.",
-            "A present helper does not guarantee its required permissions or portal access."
+            "Capabilities are detected from the current session and installed helpers.",
+            "Helper availability does not guarantee input permissions or successful portal access.",
+            "AT-SPI accessibility integration is not implemented yet."
         ]
     }))
 }
