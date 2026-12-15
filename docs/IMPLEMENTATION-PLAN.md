@@ -55,7 +55,7 @@ Local desktop application with Overview, Cloudflare, Desktop, Firefox, Terminal,
 
 ## Current implementation progress
 
-Milestone 1 has started on `main`. The initial Rust workspace, shared Core modules, configuration, JSON-lines Unix-socket IPC, daemon foundation, structured logging, initial Tool Registry and Clap CLI have been committed. GitHub Actions has passed formatting, workspace tests and Clippy on Ubuntu. Runtime verification on the target Arch/SwayFX desktop remains pending because the connected development device is offline. No engine, relay, MCP endpoint, Firefox integration or dashboard is claimed as complete.
+Milestones 1–3 are in progress on `main`. The Rust workspace, shared Core, configuration, JSON-lines Unix-socket IPC, daemon, structured logging, Tool Registry and Clap CLI are committed. Initial Linux handlers cover system information/resource usage, systemd services, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot commands and managed interactive terminal sessions. GitHub Actions passes formatting, workspace tests and Clippy on Ubuntu. Runtime verification on the target Arch/SwayFX desktop remains pending because the connected development device is offline. Desktop/accessibility, Firefox, Cloudflare, MCP transport and Tauri dashboard are still outstanding.
 
 ## Execution sequence
 
