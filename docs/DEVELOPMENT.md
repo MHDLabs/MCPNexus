@@ -2,7 +2,7 @@
 
 ## 1. Repository and implementation status
 
-The product scope is approved. The repository is currently documentation-only; application source code and build infrastructure have not yet been created.
+The product scope is approved. Implementation is in progress on `main`: an initial Rust workspace, Core foundation, Unix-socket IPC, daemon skeleton, Tool Registry and Clap CLI are committed. Build/test verification is pending because the connected Arch development device is currently offline.
 
 The target for the first implementation is Arch Linux + SwayFX + Wayland + Firefox. Follow the [Implementation Plan](IMPLEMENTATION-PLAN.md) and [Roadmap](ROADMAP.md).
 
