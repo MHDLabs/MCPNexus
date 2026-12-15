@@ -128,6 +128,8 @@ async fn call_tool(
     if definition.state != ToolState::Available {
         return Ok(tool_error(format!("tool is not available: {name}")));
     }
+    validate_tool_arguments(&definition.input_schema, &arguments)
+        .map_err(|error| (-32602, error))?;
 
     match engines::execute(name, arguments, terminals, firefox).await {
         Ok(result) => {
@@ -154,6 +156,94 @@ async fn call_tool(
     }
 }
 
+fn validate_tool_arguments(schema: &Value, arguments: &Value) -> Result<(), String> {
+    validate_schema_value(schema, arguments, "$")
+}
+
+fn validate_schema_value(schema: &Value, value: &Value, path: &str) -> Result<(), String> {
+    let expected = schema.get("type").and_then(Value::as_str).unwrap_or("any");
+    let type_matches = match expected {
+        "object" => value.is_object(),
+        "array" => value.is_array(),
+        "string" => value.is_string(),
+        "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+        "number" => value.is_number(),
+        "boolean" => value.is_boolean(),
+        "null" => value.is_null(),
+        "any" => true,
+        other => return Err(format!("unsupported schema type {other} at {path}")),
+    };
+    if !type_matches {
+        return Err(format!("invalid arguments at {path}: expected {expected}"));
+    }
+
+    if let Some(allowed) = schema.get("enum").and_then(Value::as_array)
+        && !allowed.iter().any(|candidate| candidate == value)
+    {
+        return Err(format!("invalid arguments at {path}: value is not one of the allowed options"));
+    }
+
+    if let Some(object) = value.as_object() {
+        if let Some(required) = schema.get("required").and_then(Value::as_array) {
+            for field in required.iter().filter_map(Value::as_str) {
+                if !object.contains_key(field) {
+                    return Err(format!("invalid arguments at {path}: missing required property {field}"));
+                }
+            }
+        }
+        let properties = schema.get("properties").and_then(Value::as_object);
+        if schema.get("additionalProperties") == Some(&Value::Bool(false)) {
+            if let Some(key) = object.keys().find(|key| {
+                !properties.is_some_and(|properties| properties.contains_key(key.as_str()))
+            }) {
+                return Err(format!("invalid arguments at {path}: unknown property {key}"));
+            }
+        }
+        if let Some(properties) = properties {
+            for (key, child_schema) in properties {
+                if let Some(child) = object.get(key) {
+                    validate_schema_value(child_schema, child, &format!("{path}.{key}"))?;
+                }
+            }
+        }
+    }
+
+    if let Some(array) = value.as_array()
+        && let Some(item_schema) = schema.get("items")
+    {
+        for (index, item) in array.iter().enumerate() {
+            validate_schema_value(item_schema, item, &format!("{path}[{index}]"))?;
+        }
+    }
+
+    if let Some(text) = value.as_str() {
+        if let Some(maximum) = schema.get("maxLength").and_then(Value::as_u64)
+            && text.chars().count() as u64 > maximum
+        {
+            return Err(format!("invalid arguments at {path}: string exceeds {maximum} characters"));
+        }
+        if schema.get("format").and_then(Value::as_str) == Some("uri")
+            && !(text.starts_with("https://") || text.starts_with("http://"))
+        {
+            return Err(format!("invalid arguments at {path}: expected an HTTP or HTTPS URI"));
+        }
+    }
+
+    if let Some(number) = value.as_f64() {
+        if let Some(minimum) = schema.get("minimum").and_then(Value::as_f64)
+            && number < minimum
+        {
+            return Err(format!("invalid arguments at {path}: number is below {minimum}"));
+        }
+        if let Some(maximum) = schema.get("maximum").and_then(Value::as_f64)
+            && number > maximum
+        {
+            return Err(format!("invalid arguments at {path}: number exceeds {maximum}"));
+        }
+    }
+    Ok(())
+}
+
 fn tool_error(message: String) -> Value {
     json!({"content":[{"type":"text","text":message}],"isError":true})
 }
@@ -169,6 +259,35 @@ fn rpc_error(id: Value, code: i64, message: impl Into<String>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn schema_validation_rejects_missing_wrong_and_unknown_arguments() {
+        let schema = json!({
+            "type":"object",
+            "properties":{
+                "tab_id":{"type":"integer","minimum":1},
+                "url":{"type":"string","format":"uri"}
+            },
+            "required":["tab_id","url"],
+            "additionalProperties":false
+        });
+        assert!(validate_tool_arguments(&schema, &json!({"tab_id":1,"url":"https://example.com"})).is_ok());
+        assert!(validate_tool_arguments(&schema, &json!({"url":"https://example.com"})).unwrap_err().contains("missing required"));
+        assert!(validate_tool_arguments(&schema, &json!({"tab_id":0,"url":"https://example.com"})).unwrap_err().contains("below"));
+        assert!(validate_tool_arguments(&schema, &json!({"tab_id":1,"url":"file:///etc/passwd"})).unwrap_err().contains("HTTP or HTTPS"));
+        assert!(validate_tool_arguments(&schema, &json!({"tab_id":1,"url":"https://example.com","extra":true})).unwrap_err().contains("unknown property"));
+    }
+
+    #[test]
+    fn schema_validation_checks_nested_array_items_and_enums() {
+        let schema = json!({
+            "type":"object",
+            "properties":{"modifiers":{"type":"array","items":{"type":"string","enum":["ctrl","alt","shift","logo"]}}},
+            "additionalProperties":false
+        });
+        assert!(validate_tool_arguments(&schema, &json!({"modifiers":["ctrl","shift"]})).is_ok());
+        assert!(validate_tool_arguments(&schema, &json!({"modifiers":["super"]})).is_err());
+    }
 
     #[tokio::test]
     async fn modern_discovery_advertises_supported_revisions() {
