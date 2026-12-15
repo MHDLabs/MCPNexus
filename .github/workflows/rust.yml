@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   rust:
@@ -20,34 +20,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Resolve workspace and refresh lockfile
-        run: cargo check --workspace --exclude mcpnexus-dashboard
-      - name: Commit refreshed lockfile
-        if: github.event_name == 'push'
-        run: |
-          if ! git diff --quiet -- Cargo.lock; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add Cargo.lock
-            git commit -m "build: refresh Cargo.lock"
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi
-      - name: Format Rust workspace
-        run: cargo fmt --all
-      - name: Commit formatting changes
-        if: github.event_name == 'push'
-        run: |
-          if ! git diff --quiet -- '*.rs'; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -u -- '*.rs'
-            git commit -m "style: format Rust workspace"
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi
       - name: Verify formatting
         run: cargo fmt --all -- --check
       - name: Run tests
