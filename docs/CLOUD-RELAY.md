@@ -126,3 +126,12 @@ The dashboard and CLI should eventually support:
 - Disconnect or remove the deployment through an explicit management action.
 
 Resource deletion and account cleanup behavior must be documented before those operations are exposed.
+
+
+## 12. Current Streamable HTTP implementation note
+
+The protocol reference used during this planning pass is the MCP specification revision dated 2026-07-28. That revision changes the transport shape compared with the earlier 2025 revisions: the MCP endpoint uses POST requests, request/notification messages are sent as individual POSTs, and any SSE response stream is scoped to the corresponding request. The former standalone GET event stream and protocol-level session lifecycle are not part of this revision.
+
+The Worker implementation must follow the exact revision selected and pinned when the MCP milestone begins. Do not copy examples written for an older revision without checking their transport behavior. See [Technical References](REFERENCES.md).
+
+Cloudflare Durable Object WebSocket Hibernation is relevant when the Durable Object accepts the local bridge connection as a WebSocket server. The local computer remains the connection initiator; the Durable Object must not be designed as the side that opens an outbound socket to the local computer.

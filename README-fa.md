@@ -45,6 +45,8 @@
 | [Architecture](docs/ARCHITECTURE.md) | اجزای سیستم و جریان درخواست |
 | [Cloudflare Relay](docs/CLOUD-RELAY.md) | طراحی Relay و منابع Cloudflare |
 | [Features](docs/FEATURES.md) | فهرست ابزارها و قابلیت‌های برنامه‌ریزی‌شده |
+| [MCP Tool Catalogue](docs/MCP-TOOLS.md) | نام و وظیفهٔ ابزارهای قابل فراخوانی از طریق MCP |
+| [Technical References](docs/REFERENCES.md) | مستندات رسمی و نکات نسخه‌ای |
 | [Roadmap](docs/ROADMAP.md) | مراحل توسعه و معیار تکمیل |
 | [CLI](docs/CLI.md) | طراحی فرمان‌ها و اجرای Headless |
 | [Dashboard](docs/DASHBOARD.md) | داشبورد Tauri و منوی Tray |

@@ -61,6 +61,8 @@ See [FEATURES](docs/FEATURES.md) for the planned capability catalogue and its im
 - [Architecture](docs/ARCHITECTURE.md)
 - [Cloudflare relay design](docs/CLOUD-RELAY.md)
 - [Feature catalogue](docs/FEATURES.md)
+- [MCP tool catalogue](docs/MCP-TOOLS.md)
+- [Technical references](docs/REFERENCES.md)
 - [Implementation roadmap](docs/ROADMAP.md)
 - [CLI specification](docs/CLI.md)
 - [Desktop dashboard specification](docs/DASHBOARD.md)
