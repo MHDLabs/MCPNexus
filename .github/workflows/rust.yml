@@ -3,11 +3,16 @@ name: Rust CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   rust:
@@ -67,7 +72,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'push' && 'main' || github.sha }}
+          ref: ${{ github.sha }}
       - name: Validate Arch package and Firefox launcher syntax
         run: |
           bash -n packaging/arch/PKGBUILD
@@ -80,7 +85,9 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Build and validate the Arch package
         run: |
-          sed -i "s/#tag=v\${pkgver}/#commit=${GITHUB_SHA}/" packaging/arch/PKGBUILD
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            sed -i "s/#tag=v\${pkgver}/#commit=${GITHUB_SHA}/" packaging/arch/PKGBUILD
+          fi
           useradd --create-home builder
           mkdir -p dist
           chown -R builder:builder "$GITHUB_WORKSPACE"
