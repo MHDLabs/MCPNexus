@@ -210,42 +210,6 @@ impl ToolRegistry {
             ),
             (
                 "accessibility_status",
-                "Report whether the AT-SPI2 accessibility bus is available.",
-                "accessibility",
-                json!({"type":"object","properties":{},"additionalProperties":false}),
-            ),
-            (
-                "accessibility_tree",
-                "Read a bounded snapshot of the active desktop accessibility tree.",
-                "accessibility",
-                json!({"type":"object","properties":{"max_depth":{"type":"integer","minimum":1,"maximum":8},"max_nodes":{"type":"integer","minimum":1,"maximum":500}},"additionalProperties":false}),
-            ),
-            (
-                "accessibility_find_element",
-                "Find accessible UI nodes by a case-insensitive name or role substring.",
-                "accessibility",
-                json!({"type":"object","properties":{"name":{"type":"string","maxLength":256},"role":{"type":"string","maxLength":128},"max_depth":{"type":"integer","minimum":1,"maximum":8},"max_nodes":{"type":"integer","minimum":1,"maximum":500},"limit":{"type":"integer","minimum":1,"maximum":50}},"anyOf":[{"required":["name"]},{"required":["role"]}],"additionalProperties":false}),
-            ),
-            (
-                "accessibility_click_element",
-                "Invoke an AT-SPI2 action on an accessible UI node.",
-                "accessibility",
-                json!({"type":"object","properties":{"node_id":{"type":"string"},"action":{"type":"string","maxLength":128}},"required":["node_id"],"additionalProperties":false}),
-            ),
-            (
-                "accessibility_focus_element",
-                "Request keyboard focus for an accessible UI node.",
-                "accessibility",
-                json!({"type":"object","properties":{"node_id":{"type":"string"}},"required":["node_id"],"additionalProperties":false}),
-            ),
-            (
-                "accessibility_input_text",
-                "Replace the contents of an editable accessible text control.",
-                "accessibility",
-                json!({"type":"object","properties":{"node_id":{"type":"string"},"text":{"type":"string","maxLength":65536}},"required":["node_id","text"],"additionalProperties":false}),
-            ),
-            (
-                "accessibility_status",
                 "Report AT-SPI2 session bus availability.",
                 "accessibility",
                 json!({"type":"object","properties":{},"additionalProperties":false}),

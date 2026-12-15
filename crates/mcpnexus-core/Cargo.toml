@@ -6,7 +6,6 @@ license.workspace = true
 
 [dependencies]
 atspi.workspace = true
-atspi.workspace = true
 base64.workspace = true
 directories.workspace = true
 futures-util.workspace = true

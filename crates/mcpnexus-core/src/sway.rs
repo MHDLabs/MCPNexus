@@ -85,6 +85,8 @@ pub async fn capabilities() -> Result<Value, String> {
     };
     let sway_available = version.is_some();
     let wayland_available = env::var_os("WAYLAND_DISPLAY").is_some();
+    let accessibility = crate::accessibility::status().await;
+    let accessibility_available = accessibility["available"].as_bool().unwrap_or(false);
     let grim_available = binary_available("grim");
     let wtype_available = binary_available("wtype");
     let ydotool_available = binary_available("ydotool");
@@ -128,12 +130,13 @@ pub async fn capabilities() -> Result<Value, String> {
             "ydotool_socket": pointer_socket_available
         },
         "wayland_display": wayland_available,
-        "accessibility": false,
+        "accessibility": accessibility_available,
+        "accessibility_status": accessibility,
         "error": if sway_available { Value::Null } else { json!("Sway IPC is not available in the current session") },
         "limitations": [
             "Capabilities are detected from the current session and installed helpers.",
             "Helper availability does not guarantee input permissions or successful portal access.",
-            "AT-SPI accessibility integration is not implemented yet."
+            "AT-SPI2 availability depends on the active accessibility bus and the interfaces exposed by each application."
         ]
     }))
 }
