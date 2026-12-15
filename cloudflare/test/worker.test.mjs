@@ -157,7 +157,7 @@ test("legacy notifications return HTTP 202 without an RPC response", async () =>
   assert.equal(response.status, 202);
 });
 
-test("modern routing headers must match the JSON-RPC method", async () => {
+test("modern MCP requests use standard protocol headers without custom routing headers", async () => {
   const payload = {
     jsonrpc: "2.0",
     id: "discover-1",
@@ -170,7 +170,26 @@ test("modern routing headers must match the JSON-RPC method", async () => {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
-      "Mcp-Method": "tools/list",
+    },
+    body: JSON.stringify(payload),
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(dispatched.at(-1).method, "server/discover");
+});
+
+test("modern MCP requests reject a mismatched protocol version header", async () => {
+  const payload = {
+    jsonrpc: "2.0",
+    id: "discover-mismatch",
+    method: "server/discover",
+    params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+  };
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-11-25",
     },
     body: JSON.stringify(payload),
   }), env);
