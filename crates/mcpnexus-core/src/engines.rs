@@ -337,7 +337,7 @@ fn cpu_usage(before: &str, after: &str) -> Option<f64> {
             return None;
         }
         let idle = values[3] + values.get(4).copied().unwrap_or(0);
-        Some((values.iter().sum(), idle))
+        Some((values.iter().take(8).sum(), idle))
     }
     let (total_a, idle_a) = counters(before)?;
     let (total_b, idle_b) = counters(after)?;
@@ -561,7 +561,8 @@ fn process_kill(args: &Value) -> Result<Value, String> {
         .get("pid")
         .and_then(Value::as_i64)
         .ok_or_else(|| "missing numeric argument: pid".to_owned())?;
-    if pid <= 1 || pid == std::process::id() as i64 {
+    let pid = i32::try_from(pid).map_err(|_| "PID is outside the Linux pid_t range".to_owned())?;
+    if pid <= 1 || pid == std::process::id() as i32 {
         return Err("refusing to terminate PID 1 or the MCPNexus process".into());
     }
     let result = unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
@@ -609,8 +610,12 @@ async fn service_action(args: &Value) -> Result<Value, String> {
         return Err("action must be start, stop, or restart".into());
     }
     let mut command = Command::new("systemctl");
-    if args.get("scope").and_then(Value::as_str).unwrap_or("user") == "user" {
-        command.arg("--user");
+    match args.get("scope").and_then(Value::as_str).unwrap_or("user") {
+        "user" => {
+            command.arg("--user");
+        }
+        "system" => {}
+        _ => return Err("scope must be user or system".into()),
     }
     let output = command
         .arg(action)
@@ -618,8 +623,16 @@ async fn service_action(args: &Value) -> Result<Value, String> {
         .output()
         .await
         .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        return Err(if stderr.is_empty() {
+            format!("systemctl {action} {service} failed")
+        } else {
+            stderr
+        });
+    }
     Ok(json!({
-        "service":service,"action":action,"success":output.status.success(),
+        "service":service,"action":action,"success":true,
         "stdout":String::from_utf8_lossy(&output.stdout),
         "stderr":String::from_utf8_lossy(&output.stderr),
     }))
@@ -637,8 +650,29 @@ mod tests {
     }
 
     #[test]
+    fn cpu_usage_does_not_double_count_guest_time() {
+        let before = "cpu 100 0 50 850 0 0 0 0 10 5";
+        let after = "cpu 150 0 70 880 0 0 0 0 60 15";
+        assert_eq!(cpu_usage(before, after), Some(70.0));
+    }
+
+    #[test]
     fn cpu_usage_rejects_invalid_samples() {
         assert_eq!(cpu_usage("bad", "bad"), None);
+    }
+
+    #[test]
+    fn process_kill_rejects_pid_overflow() {
+        assert!(process_kill(&json!({"pid":i64::MAX})).is_err());
+    }
+
+    #[tokio::test]
+    async fn service_action_rejects_unknown_scope() {
+        assert!(
+            service_action(&json!({"service":"example.service","action":"start","scope":"invalid"}))
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]
