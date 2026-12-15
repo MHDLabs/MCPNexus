@@ -58,6 +58,19 @@ test("WebSocket connect rejects foreign Origin headers", async () => {
   assert.equal(response.status, 403);
 });
 
+test("MCP rejects foreign browser origins", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + clientToken,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      origin: "https://attacker.example",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+  }), env);
+  assert.equal(response.status, 403);
+});
+
 test("MCP client credential cannot open the daemon relay socket", async () => {
   const response = await worker.fetch(request("/connect", {
     method: "GET",

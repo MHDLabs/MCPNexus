@@ -30,6 +30,7 @@ export default {
 
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
     if (!authorizedClient(request, env)) return new Response("Unauthorized", { status: 401 });
+    if (!validOrigin(request, url)) return new Response("Forbidden", { status: 403 });
     if (!validOrigin(request, url)) return new Response("Origin is not allowed", { status: 403 });
     if (request.method !== "POST") {
       return new Response("Method not allowed", {
