@@ -1,0 +1,158 @@
+const invoke = window.__TAURI__.core.invoke;
+const listen = window.__TAURI__.event.listen;
+const content = document.querySelector("#content");
+const title = document.querySelector("#page-title");
+const toast = document.querySelector("#toast");
+let currentPage = "overview";
+let tools = [];
+
+function notify(message, error = false) {
+  toast.textContent = message;
+  toast.classList.toggle("error", error);
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2800);
+}
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function call(name, args) {
+  try { return await invoke(name, args); }
+  catch (error) { notify(String(error), true); throw error; }
+}
+function card(label, value, note = "") {
+  return `<article class="card"><h2>${esc(label)}</h2><div class="metric">${esc(value)}</div><div class="muted">${esc(note)}</div></article>`;
+}
+function button(label, action, style = "secondary") {
+  return `<button class="${style}" data-action="${action}">${esc(label)}</button>`;
+}
+async function renderOverview() {
+  let status = {};
+  try { status = await call("get_status"); } catch {}
+  const online = status.service === "running";
+  document.querySelector("#sidebar-state").textContent = online ? "Runtime online" : "Runtime offline";
+  content.innerHTML = `
+    <div class="grid">
+      <article class="card wide"><div class="row"><h2>LOCAL RUNTIME</h2><span class="status ${online ? "" : "offline"}">${online ? "Online" : "Offline"}</span></div><div class="metric">${online ? "MCPNexus is running" : "Runtime is not running"}</div><div class="muted">The local daemon executes requests from trusted cloud MCP clients. AI reasoning stays outside this machine.</div><div class="actions">${button("Start Runtime","start","primary")}${button("Stop Runtime","stop","danger")}${button("Restart","restart")}</div></article>
+      ${card("VERSION",status.version ?? "—","Shared Rust Core")}
+      ${card("CLOUDFLARE RELAY",status.relay ?? "unknown","Outbound bridge state")}
+      ${card("MCP DISPATCHER",status.mcp ?? "unknown","Shared tool registry")}
+      ${card("ENGINE SNAPSHOT",status.engines ?? "—","Detected implementation status")}
+      <article class="card"><h2>LOCAL SOCKET</h2><div class="muted">${esc(status.socket ?? "Unavailable")}</div></article>
+      <article class="card full"><div class="row"><h2>PRODUCT BOUNDARY</h2><span class="status">LOCAL EXECUTION</span></div><div class="muted">MCPNexus does not run a local AI model. The cloud client requests tools; the local daemon executes them with the current user's permissions. Only connect clients and credentials you trust.</div></article>
+    </div>`;
+}
+function toolRows(filtered) {
+  return filtered.map(t => `<tr><td><div class="tool-name">${esc(t.name)}</div><div class="muted">${esc(t.description)}</div></td><td>${esc(t.engine)}</td><td><span class="status ${t.state === "available" ? "" : "offline"}">${esc(t.state)}</span></td><td><button class="secondary" data-tool-info="${esc(t.name)}">Info</button> <button class="secondary" data-tool-toggle="${esc(t.name)}" data-enabled="${t.state !== "available"}">${t.state === "available" ? "Disable" : "Enable"}</button> <button class="primary" data-tool-run="${esc(t.name)}">Run</button></td></tr>`).join("");
+}
+async function renderTools(filter = "") {
+  tools = await call("list_tools");
+  const filtered = tools.filter(t => t.name.includes(filter) || t.description.toLowerCase().includes(filter.toLowerCase()));
+  content.innerHTML = `
+    <div class="section-head"><h2>Registered MCP tools</h2><span class="muted" id="tool-count">${filtered.length} / ${tools.length} tools</span></div>
+    <div class="field"><input class="input" id="tool-search" placeholder="Search tools…" value="${esc(filter)}"></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Tool</th><th>Engine</th><th>State</th><th>Controls</th></tr></thead><tbody id="tool-rows">${toolRows(filtered)}</tbody></table></div>
+    <article class="card full" style="margin-top:16px"><h2>Tool invocation</h2><div class="field"><label>Selected tool</label><input id="invoke-name" class="input" placeholder="tool_name"></div><div class="field"><label>Arguments (JSON)</label><textarea id="invoke-args" class="textarea">{}</textarea></div><div class="actions">${button("Execute locally","invoke","primary")}</div><pre id="invoke-result" class="pre" hidden></pre></article>`;
+}
+async function renderCloudflare() {
+  let health = null; try { health = await call("cloudflare_status"); } catch {}
+  const cfg = await call("get_config");
+  const endpoint = (cfg.match(/endpoint\s*=\s*"(.*?)"/) || [,""])[1];
+  content.innerHTML = `
+    <div class="grid">
+      <article class="card wide"><div class="row"><h2>WORKER RELAY</h2><span class="status ${health?.local_daemon === "online" ? "" : "offline"}">${esc(health?.local_daemon ?? "Unknown")}</span></div><div class="metric">${esc(health?.service ?? "No health data")}</div><div class="muted">A user-owned Cloudflare Worker and Durable Object forward MCP requests to the local outbound WebSocket bridge.</div><div class="actions">${button("Deploy Worker","deploy","primary")}${button("Refresh health","refresh")}</div></article>
+      ${card("ACTIVE REQUESTS",health?.active_requests ?? "—","In-flight requests at the relay")}
+      <article class="card full"><h2>Worker endpoint</h2><div class="field"><label>HTTPS base URL</label><input id="worker-endpoint" class="input" placeholder="https://mcpnexus-relay.example.workers.dev" value="${esc(endpoint)}"></div><div class="actions">${button("Save endpoint","save-endpoint","primary")}</div><div class="muted">Saving generates a local relay credential if one does not exist. Deploy uploads it to the Worker as a Wrangler secret.</div></article>
+      <article class="card full"><h2>Health response</h2><pre class="pre">${esc(health ? JSON.stringify(health,null,2) : "Relay health is unavailable. Configure the endpoint and deploy the Worker.")}</pre></article>
+    </div>`;
+}
+async function renderLogs() {
+  const result = await call("get_logs",{lines:300});
+  content.innerHTML = `<div class="section-head"><h2>Runtime logs</h2>${button("Refresh","refresh")}</div><pre class="pre">${esc((result.lines ?? []).join("\n") || "No log entries yet.")}</pre>`;
+}
+async function renderSettings() {
+  const config = await call("get_config");
+  content.innerHTML = `<article class="card full"><h2>Local configuration</h2><div class="muted">Sensitive values are masked before the configuration is returned to the dashboard.</div><pre class="pre" style="margin-top:14px">${esc(config)}</pre></article><article class="card full" style="margin-top:14px"><h2>Runtime management</h2><div class="actions">${button("Start","start","primary")}${button("Stop","stop","danger")}${button("Restart","restart")}</div></article>`;
+}
+async function renderDesktop() {
+  let result; try { result = await call("tool_call",{name:"desktop_capabilities",arguments:{}}); } catch {}
+  content.innerHTML = `<article class="card full"><h2>Sway / Wayland capabilities</h2><pre class="pre">${esc(result ? JSON.stringify(result,null,2) : "No active Sway session or capability detection is unavailable.")}</pre></article>`;
+}
+async function renderPlaceholder(page) {
+  const copy = {
+    firefox:"Firefox WebExtension and Native Messaging integration are not implemented yet. This page will show the real browser connection state when that engine is added.",
+    terminal:"Managed terminal sessions are available through MCP tools. Use the MCP Tools page to inspect and invoke terminal_start, terminal_read, terminal_send_input and terminal_stop."
+  };
+  if(page === "connections") {
+    let data; try { data = await call("mcp_clients"); } catch {}
+    content.innerHTML = `<article class="card full"><h2>Relay connections</h2><pre class="pre">${esc(data ? JSON.stringify(data,null,2) : "Relay status unavailable.")}</pre></article>`;
+  } else {
+    content.innerHTML = `<article class="card full"><h2>${esc(page)}</h2><div class="empty">${esc(copy[page] ?? "This section is not available yet.")}</div></article>`;
+  }
+}
+async function render(page = currentPage) {
+  currentPage = page;
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active",el.dataset.page === page));
+  title.textContent = ({overview:"Overview",cloudflare:"Cloudflare Relay",desktop:"Desktop",firefox:"Firefox",terminal:"Terminal",tools:"MCP Tools",connections:"Connections",logs:"Logs",settings:"Settings"})[page];
+  content.innerHTML = '<div class="loading">Loading local state…</div>';
+  try {
+    if(page === "overview") await renderOverview();
+    else if(page === "tools") await renderTools();
+    else if(page === "cloudflare") await renderCloudflare();
+    else if(page === "logs") await renderLogs();
+    else if(page === "settings") await renderSettings();
+    else if(page === "desktop") await renderDesktop();
+    else await renderPlaceholder(page);
+  } catch(error) {
+    content.innerHTML = `<div class="empty">${esc(error)}</div>`;
+  }
+}
+document.querySelector("#navigation").addEventListener("click",event => {
+  const item=event.target.closest("[data-page]"); if(item) render(item.dataset.page);
+});
+document.querySelector("#refresh").addEventListener("click",()=>render());
+content.addEventListener("input",event=>{
+  if(event.target.id==="tool-search") {
+    const filtered=tools.filter(t=>t.name.includes(event.target.value)||t.description.toLowerCase().includes(event.target.value.toLowerCase()));
+    document.querySelector("#tool-rows").innerHTML=toolRows(filtered);
+    document.querySelector("#tool-count").textContent=filtered.length+" / "+tools.length+" tools";
+  }
+});
+content.addEventListener("click",async event=>{
+  const target=event.target;
+  if(target.dataset.action==="start" || target.dataset.action==="stop" || target.dataset.action==="restart") {
+    const cmd=target.dataset.action==="start"?"daemon_start":target.dataset.action==="stop"?"daemon_stop":"daemon_restart";
+    try { notify(await call(cmd)); await render(); } catch {}
+  }
+  if(target.dataset.action==="refresh") render();
+  if(target.dataset.action==="deploy") { try { notify(await call("cloudflare_deploy")); await renderCloudflare(); } catch {} }
+  if(target.dataset.action==="save-endpoint") {
+    const endpoint=document.querySelector("#worker-endpoint").value.trim();
+    try { notify(await call("cloudflare_configure",{endpoint})); await renderCloudflare(); } catch {}
+  }
+  if(target.dataset.toolToggle) {
+    try { await call("set_tool_enabled",{name:target.dataset.toolToggle,enabled:target.dataset.enabled==="true"}); await renderTools(document.querySelector("#tool-search")?.value ?? ""); } catch {}
+  }
+  if(target.dataset.toolInfo) {
+    try {
+      const data=await call("tool_info",{name:target.dataset.toolInfo});
+      document.querySelector("#invoke-name").value=data.name;
+      document.querySelector("#invoke-args").value="{}";
+      const output=document.querySelector("#invoke-result"); output.hidden=false; output.textContent="Input schema:\n"+JSON.stringify(data.input_schema,null,2);
+    } catch {}
+  }
+  if(target.dataset.toolRun) {
+    document.querySelector("#invoke-name").value=target.dataset.toolRun;
+    document.querySelector("#invoke-args").value="{}";
+    document.querySelector("#invoke-name").focus();
+  }
+  if(target.dataset.action==="invoke") {
+    const name=document.querySelector("#invoke-name").value.trim();
+    try {
+      const args=JSON.parse(document.querySelector("#invoke-args").value || "{}");
+      const result=await call("tool_call",{name,arguments:args});
+      const output=document.querySelector("#invoke-result"); output.hidden=false; output.textContent=JSON.stringify(result,null,2);
+    } catch(error) { const output=document.querySelector("#invoke-result"); output.hidden=false; output.textContent=String(error); }
+  }
+});
+listen("mcpnexus:navigate",event=>render(event.payload));
+render("overview");
