@@ -18,10 +18,14 @@ export default {
     if (url.pathname === "/connect") {
       if (!authorized(request, env)) return new Response("Unauthorized", { status: 401 });
       const stub = env.RELAY.get(env.RELAY.idFromName("primary"));
-      return stub.fetch(new Request("https://relay/connect", request));
+      return stub.fetch(new Request("https://relay/connect", {
+        method: request.method,
+        headers: request.headers,
+      }));
     }
 
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
+    if (!authorized(request, env)) return new Response("Unauthorized", { status: 401 });
     if (request.method !== "POST") {
       return new Response("Method not allowed", {
         status: 405,
