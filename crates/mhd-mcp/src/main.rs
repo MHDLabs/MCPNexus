@@ -2,16 +2,16 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use mcpnexus_core::{AppConfig, AppPaths, IpcAction, request, run_daemon};
 use serde_json::{Value, json};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
-    net::UnixStream,
-};
 use std::{
     fs,
     io::{self, Write},
     path::PathBuf,
     process::{Command, Stdio},
     time::Duration,
+};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
+    net::UnixStream,
 };
 
 #[derive(Parser)]
@@ -488,7 +488,6 @@ async fn mcp_clients(paths: &AppPaths) -> Result<()> {
     Ok(())
 }
 
-
 async fn native_host(paths: &AppPaths) -> Result<()> {
     let stream = tokio::time::timeout(
         Duration::from_secs(5),
@@ -578,12 +577,15 @@ where
     W: AsyncWrite + Unpin,
 {
     let bytes = serde_json::to_vec(value).map_err(io::Error::other)?;
-    let length = u32::try_from(bytes.len())
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Native Messaging frame too large"))?;
+    let length = u32::try_from(bytes.len()).map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Native Messaging frame too large",
+        )
+    })?;
     writer.write_all(&length.to_le_bytes()).await?;
     writer.write_all(&bytes).await
 }
-
 
 #[cfg(test)]
 mod native_host_tests {
