@@ -143,7 +143,14 @@ async fn main() -> Result<()> {
             }
             ConfigCommands::Edit => edit_config(&paths)?,
         },
-        Commands::Dashboard => bail!("The Tauri dashboard is not implemented yet."),
+        Commands::Dashboard => {
+            Command::new("mcpnexus-dashboard")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .context("failed to start the Tauri dashboard")?;
+        }
     }
     Ok(())
 }
