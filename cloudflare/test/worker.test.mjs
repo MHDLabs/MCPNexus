@@ -45,6 +45,17 @@ test("health is public and forwarded to the Durable Object", async () => {
   assert.equal((await response.json()).local_daemon, "online");
 });
 
+test("WebSocket connect rejects foreign Origin headers", async () => {
+  const response = await worker.fetch(request("/connect", {
+    method: "GET",
+    headers: {
+      authorization: "Bearer " + token,
+      origin: "https://attacker.example",
+    },
+  }), env);
+  assert.equal(response.status, 403);
+});
+
 test("MCP rejects missing bearer credentials", async () => {
   const response = await worker.fetch(request("/mcp", {
     headers: { "content-type": "application/json", accept: "application/json" },
