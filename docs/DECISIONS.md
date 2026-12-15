@@ -112,6 +112,18 @@ The first implementation uses a two-crate Cargo workspace (`mcpnexus-core` and `
 
 **Consequence:** The IPC contract is an internal MVP interface and may evolve before external stability guarantees. The current implementation is Linux-specific by design and still requires build/runtime verification.
 
+## ADR-012 — MCP protocol compatibility baseline
+
+**Status: Accepted**
+
+The MCP endpoint will implement the modern stateless protocol revision `2026-07-28` as its primary wire format, including `server/discover`, per-request protocol metadata, Streamable HTTP routing headers, `tools/list` and `tools/call`. It will also retain the `2025-11-25` handshake-era `initialize` flow for compatible clients that have not migrated.
+
+**Reason:** The current MCP specification removes the initialization handshake in the modern revision, but the approved product requirements explicitly include initialization and cloud-client compatibility. Supporting both eras avoids treating an older client as the normative baseline.
+
+**Compatibility references:** [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28) and [protocol version/era guidance](https://ts.sdk.modelcontextprotocol.io/v2/protocol-versions).
+
+**Consequence:** The modern HTTP path is stateless and must validate the `MCP-Protocol-Version`, `Mcp-Method` and relevant `Mcp-Name` headers against the JSON-RPC envelope. Legacy initialization is isolated as a compatibility path. The endpoint must be tested with real MCP clients from both eras before being called compatible.
+
 ## Open implementation decisions
 
 Resolve these when the corresponding phase begins; do not freeze details prematurely:
