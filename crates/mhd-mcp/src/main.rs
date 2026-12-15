@@ -579,3 +579,25 @@ where
     writer.write_all(&length.to_le_bytes()).await?;
     writer.write_all(&bytes).await
 }
+
+
+#[cfg(test)]
+mod native_host_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn native_messaging_frames_round_trip() {
+        let (mut writer, mut reader) = tokio::io::duplex(4096);
+        let expected = json!({"type":"request","id":"abc","method":"tabs.list","params":{}});
+        write_native_message(&mut writer, &expected).await.unwrap();
+        let actual = read_native_message(&mut reader).await.unwrap().unwrap();
+        assert_eq!(actual, expected);
+    }
+
+    #[tokio::test]
+    async fn native_messaging_rejects_oversized_frames() {
+        let (mut writer, mut reader) = tokio::io::duplex(8);
+        writer.write_all(&u32::MAX.to_le_bytes()).await.unwrap();
+        assert!(read_native_message(&mut reader).await.is_err());
+    }
+}
