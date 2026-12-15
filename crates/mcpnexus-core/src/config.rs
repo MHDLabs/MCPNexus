@@ -56,7 +56,8 @@ pub struct CloudflareConfig {
     pub account_id: Option<String>,
     pub worker_name: String,
     pub endpoint: Option<String>,
-}
+    pub auth_token: Option<String>,
+
 
 impl Default for CloudflareConfig {
     fn default() -> Self {
@@ -64,6 +65,7 @@ impl Default for CloudflareConfig {
             account_id: None,
             worker_name: "mcpnexus".into(),
             endpoint: None,
+            auth_token: None,
         }
     }
 }
@@ -74,11 +76,7 @@ impl Default for AppConfig {
             log_level: "info".into(),
             request_timeout_seconds: 30,
             disabled_tools: Vec::new(),
-            cloudflare: CloudflareConfig {
-                account_id: None,
-                worker_name: "mcpnexus".into(),
-                endpoint: None,
-            },
+            cloudflare: CloudflareConfig::default(),
         }
     }
 }
@@ -103,7 +101,11 @@ impl AppConfig {
     }
 
     pub fn masked_toml(&self) -> io::Result<String> {
-        toml::to_string_pretty(self).map_err(io::Error::other)
+        let mut safe = self.clone();
+        if safe.cloudflare.auth_token.is_some() {
+            safe.cloudflare.auth_token = Some("********".into());
+        }
+        toml::to_string_pretty(&safe).map_err(io::Error::other)
     }
 }
 
