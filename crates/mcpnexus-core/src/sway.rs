@@ -132,7 +132,9 @@ pub async fn pointer_move(args: &Value) -> Result<Value, String> {
         .ok_or_else(|| "missing integer argument: x".to_owned())?;
     let y = args.get("y").and_then(Value::as_i64)
         .ok_or_else(|| "missing integer argument: y".to_owned())?;
-    helper("ydotool", &["mousemove", "--absolute", "--", &x.to_string(), &y.to_string()]).await?;
+    let x_arg = x.to_string();
+    let y_arg = y.to_string();
+    helper("ydotool", &["mousemove", "--absolute", "--", &x_arg, &y_arg]).await?;
     Ok(json!({"x":x,"y":y,"moved":true}))
 }
 
