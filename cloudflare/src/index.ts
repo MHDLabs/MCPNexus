@@ -19,6 +19,7 @@ export default {
 
     if (url.pathname === "/connect") {
       if (!authorized(request, env)) return new Response("Unauthorized", { status: 401 });
+      if (!validOrigin(request, url)) return new Response("Origin is not allowed", { status: 403 });
       const stub = env.RELAY.get(env.RELAY.idFromName("primary"));
       return stub.fetch(new Request("https://relay/connect", {
         method: request.method,
