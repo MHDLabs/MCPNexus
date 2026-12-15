@@ -92,7 +92,8 @@ The MVP is not complete merely because the UI opens or a Worker deploys. It must
 - Do not create a second runtime in the dashboard or CLI.
 - Do not ask for approval between normal implementation steps after this scope approval.
 - Investigate and fix ordinary build, test and integration failures autonomously.
-- Perform testing in the development environment; do not ask the user to run routine tests or install dependencies.
+- Run every build, test, lint and package validation in GitHub Actions. Never access or use the user's Home/Arch machine, its files, shell, SSH or remote desktop unless the user gives separate explicit permission.
+- Do not ask the user to run routine tests or install dependencies. Treat target-session tests that cannot run in GitHub Actions as pending and document them honestly.
 - Do not claim support for compositor or portal features that have not been verified.
 - Keep documentation synchronized with code and actual test status.
 - Prioritize core functionality before advanced security hardening, policy systems or elaborate access controls. Address only immediate issues that directly break functionality or risk data loss during MVP development.
@@ -101,6 +102,6 @@ The MVP is not complete merely because the UI opens or a Worker deploys. It must
 
 Broad cross-platform support, additional browsers, multi-computer/multi-user hosting, advanced approval and audit systems, long-running job orchestration, and comprehensive security hardening are post-MVP work unless a concrete dependency requires a small prerequisite.
 
-## First implementation task
+## Current release work
 
-Begin Milestone 1 by inspecting the current repository and target build environment, then design the smallest practical Rust workspace. Implement the shared Core, daemon lifecycle, IPC, Tool Registry and initial CLI. Establish a clean build/test baseline before moving through the roadmap. Do not start with the Tauri UI or cloud relay before the Core contracts exist.
+Continue from the implementation already present on main. Keep CI read-only and deterministic. Resolve all test, lint and release-build failures before declaring a build usable. Complete the MCP protocol review, validate the Worker and local relay with automated tests, publish an Arch release artifact, and keep actual SwayFX/Firefox/AT-SPI and deployed Worker interoperability status explicit. Do not claim production readiness while the documented authorization and target-session release gates remain open.
