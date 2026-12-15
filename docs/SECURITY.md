@@ -4,7 +4,7 @@
 
 MCPNexus runs tools with the permissions of the logged-in local user. A cloud MCP client can therefore affect the user's local files, processes, terminal and desktop through the enabled tool set. The Cloudflare Worker is an authenticated relay, not a sandbox or authorization policy engine.
 
-**Do not expose an MCPNexus Worker or share its bearer token with untrusted clients.** Anyone who obtains the token can submit requests that the local daemon may execute with the user's permissions.
+**Do not expose an MCPNexus Worker or share its bearer token with untrusted clients.** Anyone who obtains the MCP client token can submit requests that the local daemon may execute with the user's permissions. The relay token is separate and must remain local to the daemon.
 
 ## Current protections
 
@@ -21,7 +21,7 @@ MCPNexus runs tools with the permissions of the logged-in local user. A cloud MC
 
 The current MVP does not yet provide:
 
-- Per-client identities, independent client credentials, revocation or scoped tokens. The current MCP client credential is shared by all clients that use it.
+- Per-client identities, individual client tokens, revocation or scoped tokens. A single MCP client credential is currently shared by all connected clients.
 - Per-tool allowlists, filesystem root restrictions or command allowlists.
 - Interactive approval for destructive or sensitive operations.
 - A sandbox around terminal commands or child processes.
@@ -31,7 +31,7 @@ The current MVP does not yet provide:
 - Per-tool consent and authorization for Firefox tab/page access.
 - Per-tool consent and authorization for AT-SPI tree inspection, text reads, focus changes and semantic actions.
 
-Filesystem tools accept local paths, and terminal tools execute programs as the logged-in user. Firefox tools can inspect open tabs and page text, navigate, click elements and fill forms through the real user profile. AT-SPI tools can inspect accessible application controls, read exposed text, request focus, invoke exposed actions and replace editable text. This may reveal or change sensitive content in desktop applications. The Native Messaging manifest restricts the host to the fixed extension ID and the daemon bridge uses a private user-local Unix socket, but a client holding the relay credential can still request these browser actions. These are powerful capabilities by design, not isolated or sandboxed operations. Use only in a private environment with clients and credentials you trust until policy controls and the remaining hardening work are completed.
+Filesystem tools accept local paths, and terminal tools execute programs as the logged-in user. Firefox tools can inspect open tabs and page text, navigate, click elements and fill forms through the real user profile. AT-SPI tools can inspect accessible application controls, read exposed text, request focus, invoke exposed actions and replace editable text. This may reveal or change sensitive content in desktop applications. The Native Messaging manifest restricts the host to the fixed extension ID and the daemon bridge uses a private user-local Unix socket, but a client holding the MCP client credential can still request these browser actions. These are powerful capabilities by design, not isolated or sandboxed operations. Use only in a private environment with clients and credentials you trust until policy controls and the remaining hardening work are completed.
 
 ## Credential handling
 
@@ -50,4 +50,4 @@ A local user can explicitly enable **trusted** mode with `mhd-mcp security trust
 
 Restricted mode is a mutation guard, not a confidentiality boundary: read-only tools can still expose files readable by the local user, process metadata, browser tab URLs and page text, and accessibility text. Do not connect untrusted clients even while restricted.
 
-Trusted mode is a broad trust decision, not a per-tool approval system. Every authenticated remote client holding the relay credential can invoke enabled mutating tools as the logged-in user. Use a unique credential, connect only clients you trust, and rotate the Worker secret if exposure is suspected. Per-client identity, per-tool consent, approval prompts and audit-grade authorization remain future hardening work.
+Trusted mode is a broad trust decision, not a per-tool approval system. Every authenticated remote client holding the MCP client credential can invoke enabled mutating tools as the logged-in user. Keep the MCP client credential private, connect only clients you trust, and rotate the affected Worker secret if exposure is suspected. Per-client identity, per-tool consent, approval prompts and audit-grade authorization remain future hardening work.
