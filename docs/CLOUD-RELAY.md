@@ -14,7 +14,7 @@ The intended deployment contains:
 - A Durable Object that coordinates the user's relay session and local bridge connection.
 - A local bridge process managed by the MCPNexus daemon.
 
-The initial template now lives in `cloudflare/`: Worker `mcpnexus-relay`, Durable Object `Relay`, authenticated `/connect` WebSocket, `/mcp` HTTP endpoint and `/health` status endpoint. The Worker validates modern MCP routing headers and the Durable Object correlates concurrent request IDs with a 60-second timeout. The local Rust WebSocket bridge, automated account provisioning and real Cloudflare deployment are not implemented or verified yet.
+The initial template now lives in `cloudflare/`: Worker `mcpnexus-relay`, Durable Object `Relay`, authenticated `/connect` WebSocket, `/mcp` HTTP endpoint and `/health` status endpoint. The Worker validates modern MCP routing headers and the Durable Object correlates concurrent request IDs with a 60-second timeout. The local Rust WebSocket bridge is implemented with bounded concurrency and reconnect backoff. GitHub Actions type-checks the Worker and compiles/tests the Rust bridge; actual Cloudflare deployment and end-to-end client interoperability are not yet verified. Account provisioning remains a CLI-assisted manual Wrangler workflow.
 
 ## 3. Connection model
 
