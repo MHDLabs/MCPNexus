@@ -97,6 +97,7 @@ export default {
 
 export class Relay {
   private readonly pending = new Map<string, {
+    id: string | number | null;
     resolve: (value: unknown) => void;
     timer: ReturnType<typeof setTimeout>;
   }>();
@@ -152,7 +153,11 @@ export class Relay {
           resolve({ jsonrpc: "2.0", id: (payload as JsonRpcRequest).id ?? null,
             error: { code: -32002, message: "Local tool request timed out" } });
         }, 60_000);
-        this.pending.set(requestId, { resolve, timer });
+        this.pending.set(requestId, {
+          id: (payload as JsonRpcRequest).id ?? null,
+          resolve,
+          timer,
+        });
         try {
           socket.send(JSON.stringify({ type: "request", request_id: requestId, payload }));
         } catch {
@@ -199,7 +204,7 @@ export class Relay {
       clearTimeout(pending.timer);
       pending.resolve({
         jsonrpc: "2.0",
-        id: null,
+        id: pending.id,
         error: { code: -32002, message: reason, data: { request_id: requestId } },
       });
     }

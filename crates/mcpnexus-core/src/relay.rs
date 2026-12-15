@@ -96,12 +96,14 @@ async fn connect_and_serve(
     let (mut sink, mut stream) = socket.split();
     let (sender, mut receiver) = mpsc::channel::<Message>(128);
     let concurrency = Arc::new(Semaphore::new(32));
+    let (writer_done_tx, mut writer_done_rx) = tokio::sync::oneshot::channel();
     let writer = tokio::spawn(async move {
         while let Some(message) = receiver.recv().await {
             if sink.send(message).await.is_err() {
                 break;
             }
         }
+        let _ = writer_done_tx.send(());
     });
     let hello = json!({"type":"hello","version":crate::VERSION});
     sender
@@ -109,75 +111,88 @@ async fn connect_and_serve(
         .await
         .map_err(|error| error.to_string())?;
 
-    while let Some(message) = stream.next().await {
-        match message {
-            Ok(Message::Text(text)) => {
-                let frame: Value = match serde_json::from_str(text.as_str()) {
-                    Ok(value) => value,
+    let mut disconnect_reason = "relay WebSocket stream ended".to_owned();
+    loop {
+        tokio::select! {
+            _ = &mut writer_done_rx => {
+                disconnect_reason = "relay WebSocket writer stopped".into();
+                break;
+            }
+            message = stream.next() => {
+                let Some(message) = message else { break; };
+                match message {
+                    Ok(Message::Text(text)) => {
+                        let frame: Value = match serde_json::from_str(text.as_str()) {
+                            Ok(value) => value,
+                            Err(error) => {
+                                warn!(event = "relay_invalid_frame", error = %error);
+                                continue;
+                            }
+                        };
+                        if frame["type"] != "request" {
+                            continue;
+                        }
+                        let Some(request_id) = frame["request_id"].as_str().map(str::to_owned) else {
+                            continue;
+                        };
+                        let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
+                        let registry = registry.clone();
+                        let terminals = terminals.clone();
+                        let sender = sender.clone();
+                        let permit = concurrency.clone().try_acquire_owned();
+                        let Ok(permit) = permit else {
+                            let id = payload.get("id").cloned().unwrap_or(Value::Null);
+                            let response = if id.is_null() {
+                                Value::Null
+                            } else {
+                                json!({
+                                    "jsonrpc":"2.0",
+                                    "id":id,
+                                    "error":{"code":-32003,"message":"Local MCPNexus is at its concurrent request limit"}
+                                })
+                            };
+                            let frame = json!({"type":"response","request_id":request_id,"payload":response});
+                            let _ = sender.send(Message::Text(frame.to_string().into())).await;
+                            continue;
+                        };
+                        tokio::spawn(async move {
+                            let _permit = permit;
+                            let snapshot = registry.lock().await.clone();
+                            let response = mcp::handle(payload, &snapshot, &terminals)
+                                .await
+                                .unwrap_or(Value::Null);
+                            let response_frame = json!({
+                                "type":"response",
+                                "request_id":request_id,
+                                "payload":response,
+                            });
+                            if let Err(error) = sender
+                                .send(Message::Text(response_frame.to_string().into()))
+                                .await
+                            {
+                                warn!(event = "relay_response_send_failed", error = %error);
+                            }
+                        });
+                    }
+                    Ok(Message::Ping(payload)) => {
+                        if sender.send(Message::Pong(payload)).await.is_err() {
+                            disconnect_reason = "relay WebSocket writer channel closed".into();
+                            break;
+                        }
+                    }
+                    Ok(Message::Close(_)) => break,
+                    Ok(_) => {}
                     Err(error) => {
-                        warn!(event = "relay_invalid_frame", error = %error);
-                        continue;
+                        disconnect_reason = error.to_string();
+                        break;
                     }
-                };
-                if frame["type"] != "request" {
-                    continue;
-                }
-                let Some(request_id) = frame["request_id"].as_str().map(str::to_owned) else {
-                    continue;
-                };
-                let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
-                let registry = registry.clone();
-                let terminals = terminals.clone();
-                let sender = sender.clone();
-                let permit = concurrency.clone().try_acquire_owned();
-                let Ok(permit) = permit else {
-                    let id = payload.get("id").cloned().unwrap_or(Value::Null);
-                    let response = if id.is_null() {
-                        Value::Null
-                    } else {
-                        json!({
-                            "jsonrpc":"2.0",
-                            "id":id,
-                            "error":{"code":-32003,"message":"Local MCPNexus is at its concurrent request limit"}
-                        })
-                    };
-                    let frame = json!({"type":"response","request_id":request_id,"payload":response});
-                    let _ = sender.send(Message::Text(frame.to_string().into())).await;
-                    continue;
-                };
-                tokio::spawn(async move {
-                    let _permit = permit;
-                    let snapshot = registry.lock().await.clone();
-                    let response = mcp::handle(payload, &snapshot, &terminals)
-                        .await
-                        .unwrap_or(Value::Null);
-                    let response_frame = json!({
-                        "type":"response",
-                        "request_id":request_id,
-                        "payload":response,
-                    });
-                    if let Err(error) = sender
-                        .send(Message::Text(response_frame.to_string().into()))
-                        .await
-                    {
-                        warn!(event = "relay_response_send_failed", error = %error);
-                    }
-                });
-            }
-            Ok(Message::Ping(payload)) => {
-                if sender.send(Message::Pong(payload)).await.is_err() {
-                    break;
                 }
             }
-            Ok(Message::Close(_)) => break,
-            Ok(_) => {}
-            Err(error) => return Err(error.to_string()),
         }
     }
 
     drop(sender);
     let _ = writer.await;
-    Err("relay WebSocket stream ended".into())
 }
 
 #[cfg(test)]
