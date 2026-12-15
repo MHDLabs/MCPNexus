@@ -4,7 +4,7 @@
 
 The first Tauri 2 dashboard implementation is present in `crates/mcpnexus-dashboard` and is included in the Arch Linux CI build. It uses the shared Core IPC for status, tool listing/invocation, enablement and logs. It also exposes Cloudflare endpoint configuration, deploy/status, MCP status and relay health. The local frontend is static HTML/CSS/JavaScript; no frontend framework or remote UI is loaded.
 
-Implemented pages: Overview, Cloudflare Relay, Desktop capability snapshot, Firefox status/tab/page controls, MCP Tools, Connections/relay health, Logs and Settings. The Terminal page remains a placeholder until its dedicated graphical session view is completed. The Connections page accurately reports the current stateless transport instead of inventing named client sessions.
+Implemented pages: Overview, Cloudflare Relay, Desktop capability snapshot, Firefox status/tab/page controls, managed Terminal sessions, MCP Tools, Connections/relay health, Logs and Settings. The Terminal page starts managed processes, lists sessions, reads buffered output, sends input, and stops or closes sessions through the shared Core Tool Registry. It does not create a second command-execution backend. The Connections page accurately reports the current stateless transport instead of inventing named client sessions.
 
 The tray menu currently provides Open Dashboard, Start Runtime, Stop Runtime, Restart Runtime, View Logs and Quit Dashboard. Closing the window hides it; quitting the dashboard does not stop the independent daemon. Runtime behavior on an actual SwayFX/Waybar session is still unverified.
 
