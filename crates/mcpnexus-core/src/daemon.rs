@@ -1,10 +1,10 @@
-use crate::{AppConfig, AppPaths, IpcAction, IpcRequest, IpcResponse, ToolRegistry, ToolState};
-use serde_json::json;
+use crate::{AppConfig, AppPaths, IpcAction, IpcRequest, IpcResponse, ToolRegistry, ToolState, firefox::FirefoxManager};
+use serde_json::{Value, json};
 use std::{fs, io, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::{UnixListener, UnixStream},
-    sync::{Mutex, RwLock, watch},
+    sync::{Mutex, RwLock, mpsc, watch},
 };
 use tracing::{error, info, warn};
 
@@ -22,6 +22,7 @@ struct Runtime {
     registry: Arc<Mutex<ToolRegistry>>,
     relay_state: Arc<RwLock<String>>,
     terminals: crate::engines::TerminalManager,
+    firefox: FirefoxManager,
     shutdown: watch::Sender<bool>,
 }
 
@@ -45,6 +46,17 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     }
 
     let listener = UnixListener::bind(&paths.socket_file)?;
+    if paths.firefox_socket_file.exists() {
+        fs::remove_file(&paths.firefox_socket_file)?;
+    }
+    let firefox_listener = match UnixListener::bind(&paths.firefox_socket_file) {
+        Ok(listener) => listener,
+        Err(error) => {
+            drop(listener);
+            let _ = fs::remove_file(&paths.socket_file);
+            return Err(DaemonError::Io(error));
+        }
+    };
     let (shutdown, _) = watch::channel(false);
     let registry = Arc::new(Mutex::new(
         ToolRegistry::detect(&config.disabled_tools).await,
@@ -52,6 +64,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
     let runtime = Arc::new(Runtime {
         registry,
         terminals: crate::engines::TerminalManager::default(),
+        firefox: FirefoxManager::default(),
         relay_state: Arc::new(RwLock::new("not_configured".into())),
         config: Mutex::new(config),
         paths: paths.clone(),
@@ -64,6 +77,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
                 relay_config,
                 relay_runtime.registry.clone(),
                 relay_runtime.terminals.clone(),
+                relay_runtime.firefox.clone(),
                 relay_runtime.relay_state.clone(),
             )
             .await;
@@ -99,12 +113,135 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
                 }
                 Err(err) => error!(event = "ipc_accept_error", error = %err),
             }
+            accepted = firefox_listener.accept() => match accepted {
+                Ok((stream, _)) => {
+                    let manager = runtime.firefox.clone();
+                    let registry = runtime.registry.clone();
+                    tokio::spawn(async move {
+                        if let Err(err) = handle_firefox_host(stream, manager, registry).await {
+                            warn!(event = "firefox_host_error", error = %err);
+                        }
+                    });
+                }
+                Err(err) => error!(event = "firefox_accept_error", error = %err),
+            }
         }
     }
 
     drop(listener);
+    drop(firefox_listener);
     let _ = fs::remove_file(&paths.socket_file);
+    let _ = fs::remove_file(&paths.firefox_socket_file);
     info!(event = "daemon_stopped");
+    Ok(())
+}
+
+async fn handle_firefox_host(
+    stream: UnixStream,
+    manager: FirefoxManager,
+    registry: Arc<Mutex<ToolRegistry>>,
+) -> io::Result<()> {
+    let (read, mut write) = stream.into_split();
+    let mut reader = BufReader::new(read);
+    let mut line = String::new();
+    if reader.read_line(&mut line).await? == 0 {
+        return Ok(());
+    }
+    let hello: Value = serde_json::from_str(&line).map_err(io::Error::other)?;
+    if hello["type"] != "host_connected" {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Firefox host handshake is invalid",
+        ));
+    }
+
+    let (sender, mut receiver) = mpsc::channel::<String>(64);
+    let connection_id = manager.attach(sender.clone()).await;
+    write
+        .write_all(b"{\"type\":\"daemon_connected\",\"version\":\"0.1.0\"}\n")
+        .await?;
+    let writer = tokio::spawn(async move {
+        while let Some(frame) = receiver.recv().await {
+            if write.write_all(frame.as_bytes()).await.is_err()
+                || write.write_all(b"\n").await.is_err()
+            {
+                break;
+            }
+        }
+    });
+
+    let mut disconnect_reason = "Firefox Native Messaging host disconnected".to_owned();
+    line.clear();
+    while reader.read_line(&mut line).await? > 0 {
+        let frame: Value = match serde_json::from_str(&line) {
+            Ok(frame) => frame,
+            Err(error) => {
+                disconnect_reason = format!("invalid Firefox bridge frame: {error}");
+                break;
+            }
+        };
+        match frame["type"].as_str().unwrap_or_default() {
+            "ready" => {
+                if manager.mark_ready(&connection_id).await {
+                    let mut registry = registry.lock().await;
+                    for name in [
+                        "firefox_tabs_list",
+                        "firefox_tab_activate",
+                        "firefox_tab_navigate",
+                        "firefox_tab_close",
+                        "firefox_page_read",
+                        "firefox_element_click",
+                        "firefox_form_fill",
+                    ] {
+                        registry.mark_available(name);
+                    }
+                }
+            }
+            "response" => {
+                if let Some(id) = frame["id"].as_str() {
+                    manager
+                        .resolve(
+                            &connection_id,
+                            id,
+                            frame.get("payload").cloned().unwrap_or(Value::Null),
+                        )
+                        .await;
+                }
+            }
+            "error" => {
+                manager
+                    .set_error(
+                        &connection_id,
+                        frame["message"]
+                            .as_str()
+                            .unwrap_or("Firefox extension reported an error")
+                            .to_owned(),
+                    )
+                    .await;
+            }
+            _ => {}
+        }
+        line.clear();
+    }
+
+    manager
+        .disconnect(&connection_id, disconnect_reason.clone())
+        .await;
+    let mut registry = registry.lock().await;
+    for name in [
+        "firefox_tabs_list",
+        "firefox_tab_activate",
+        "firefox_tab_navigate",
+        "firefox_tab_close",
+        "firefox_page_read",
+        "firefox_element_click",
+        "firefox_form_fill",
+    ] {
+        registry.mark_unavailable(name, "Firefox Native Messaging extension is not connected");
+    }
+    drop(registry);
+    drop(sender);
+    let _ = writer.await;
     Ok(())
 }
 
@@ -132,6 +269,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
     match request.action {
         IpcAction::Status => {
             let relay = runtime.relay_state.read().await.clone();
+            let firefox = runtime.firefox.status().await;
             IpcResponse::success(
                 id,
                 json!({
@@ -139,6 +277,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                     "version": crate::VERSION,
                     "socket": runtime.paths.socket_file,
                     "relay": relay,
+                    "firefox": firefox,
                     "mcp": "dispatcher_ready",
                     "engines": "system_files_process_terminal_sway_partial"
                 }),
@@ -190,7 +329,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                 }
                 ToolState::Available => {}
             }
-            match crate::engines::execute(&name, arguments, &runtime.terminals).await {
+            match crate::engines::execute(&name, arguments, &runtime.terminals, &runtime.firefox).await {
                 Ok(result) => IpcResponse::success(id, result),
                 Err(error) => IpcResponse::failure(id, error),
             }
