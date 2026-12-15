@@ -1,6 +1,34 @@
+use crate::config::SecurityMode;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+
+const RESTRICTED_REMOTE_TOOLS: &[&str] = &[
+    "system_service_action",
+    "files_write",
+    "files_delete",
+    "process_kill",
+    "terminal_execute_command",
+    "terminal_start",
+    "terminal_send_input",
+    "terminal_stop",
+    "terminal_close",
+    "desktop_window_focus",
+    "desktop_window_resize",
+    "desktop_pointer_move",
+    "desktop_click",
+    "desktop_scroll",
+    "desktop_type_text",
+    "desktop_hotkey",
+    "firefox_tab_activate",
+    "firefox_tab_navigate",
+    "firefox_tab_close",
+    "firefox_element_click",
+    "firefox_form_fill",
+    "accessibility_action",
+    "accessibility_focus",
+    "accessibility_set_text",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -23,6 +51,7 @@ pub struct ToolDefinition {
 #[derive(Debug, Clone)]
 pub struct ToolRegistry {
     tools: BTreeMap<String, ToolDefinition>,
+    security_mode: SecurityMode,
 }
 
 impl ToolRegistry {
@@ -320,11 +349,15 @@ impl ToolRegistry {
             })
             .collect();
 
-        Self { tools }
+        Self {
+            tools,
+            security_mode: SecurityMode::Trusted,
+        }
     }
 
-    pub async fn detect(disabled: &[String]) -> Self {
+    pub async fn detect(disabled: &[String], security_mode: SecurityMode) -> Self {
         let mut registry = Self::new(&[]);
+        registry.security_mode = security_mode;
         let capabilities = crate::sway::capabilities().await.unwrap_or(Value::Null);
 
         if !capabilities["window_management"].as_bool().unwrap_or(false) {
@@ -391,6 +424,14 @@ impl ToolRegistry {
         ] {
             registry.mark_unavailable(name, "Firefox Native Messaging extension is not connected");
         }
+        if security_mode == SecurityMode::Restricted {
+            for name in RESTRICTED_REMOTE_TOOLS {
+                registry.mark_unavailable(
+                    name,
+                    "remote control is restricted; explicitly run mhd-mcp security trust to allow this action",
+                );
+            }
+        }
         for name in disabled {
             if let Some(tool) = registry.tools.get_mut(name) {
                 tool.state = ToolState::Disabled;
@@ -409,6 +450,15 @@ impl ToolRegistry {
     }
 
     pub fn mark_available(&mut self, name: &str) {
+        if self.security_mode == SecurityMode::Restricted
+            && RESTRICTED_REMOTE_TOOLS.contains(&name)
+        {
+            self.mark_unavailable(
+                name,
+                "remote control is restricted; explicitly run mhd-mcp security trust to allow this action",
+            );
+            return;
+        }
         if let Some(tool) = self.tools.get_mut(name) {
             tool.reason = None;
             if tool.state != ToolState::Disabled {
@@ -461,6 +511,22 @@ mod tests {
             registry.get("files_list").unwrap().state,
             ToolState::Available
         );
+    }
+
+    #[test]
+    fn restricted_mode_blocks_mutating_tools() {
+        let mut registry = ToolRegistry::new(&[]);
+        registry.security_mode = SecurityMode::Restricted;
+        registry.mark_unavailable(
+            "desktop_click",
+            "remote control is restricted",
+        );
+        registry.mark_available("desktop_click");
+        assert_eq!(
+            registry.get("desktop_click").unwrap().state,
+            ToolState::Unavailable
+        );
+        assert!(registry.set_enabled("desktop_click", true).is_err());
     }
 
     #[test]
