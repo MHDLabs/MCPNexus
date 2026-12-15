@@ -112,7 +112,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
                     });
                 }
                 Err(err) => error!(event = "ipc_accept_error", error = %err),
-            }
+            },
             accepted = firefox_listener.accept() => match accepted {
                 Ok((stream, _)) => {
                     let manager = runtime.firefox.clone();
@@ -124,7 +124,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
                     });
                 }
                 Err(err) => error!(event = "firefox_accept_error", error = %err),
-            }
+            },
         }
     }
 
@@ -247,7 +247,7 @@ async fn handle_firefox_host(
     }
 
     let disconnected = manager
-        .disconnect(&connection_id, disconnect_reason.clone())
+        .disconnect(&connection_id, disconnect_reason)
         .await;
     if disconnected {
         let mut registry = registry.lock().await;
@@ -419,7 +419,7 @@ mod tests {
             .unwrap();
         tokio::time::timeout(Duration::from_secs(2), async {
             loop {
-                if manager.status().await["extension_ready"] == true {
+                if manager.status().await["extension_ready"].as_bool().unwrap_or(false) {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(5)).await;
