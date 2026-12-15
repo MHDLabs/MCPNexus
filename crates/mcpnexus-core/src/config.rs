@@ -17,7 +17,9 @@ impl AppPaths {
             .ok_or_else(|| io::Error::other("could not determine user directories"))?;
         let config_dir = dirs.config_dir().to_path_buf();
         let data_dir = dirs.data_dir().to_path_buf();
-        let runtime_dir = dirs.runtime_dir().map(PathBuf::from)
+        let runtime_dir = dirs
+            .runtime_dir()
+            .map(PathBuf::from)
             .unwrap_or_else(|| dirs.cache_dir().to_path_buf());
         Ok(Self {
             config_file: config_dir.join("config.toml"),
@@ -32,7 +34,9 @@ impl AppPaths {
         fs::create_dir_all(&self.config_dir)?;
         fs::create_dir_all(&self.data_dir)?;
         fs::create_dir_all(&self.log_dir)?;
-        if let Some(parent) = self.socket_file.parent() { fs::create_dir_all(parent)?; }
+        if let Some(parent) = self.socket_file.parent() {
+            fs::create_dir_all(parent)?;
+        }
         Ok(())
     }
 }
@@ -61,7 +65,9 @@ impl Default for AppConfig {
             request_timeout_seconds: 30,
             disabled_tools: Vec::new(),
             cloudflare: CloudflareConfig {
-                account_id: None, worker_name: "mcpnexus".into(), endpoint: None,
+                account_id: None,
+                worker_name: "mcpnexus".into(),
+                endpoint: None,
             },
         }
     }
@@ -98,8 +104,10 @@ mod tests {
     fn config_round_trips() {
         let dir = tempfile::tempdir().unwrap();
         let paths = AppPaths {
-            config_dir: dir.path().into(), config_file: dir.path().join("config.toml"),
-            data_dir: dir.path().into(), log_dir: dir.path().join("logs"),
+            config_dir: dir.path().into(),
+            config_file: dir.path().join("config.toml"),
+            data_dir: dir.path().into(),
+            log_dir: dir.path().join("logs"),
             socket_file: dir.path().join("mcpnexus.sock"),
         };
         AppConfig::default().save(&paths).unwrap();

@@ -9,7 +9,10 @@ pub fn init(paths: &AppPaths, level: &str) -> io::Result<WorkerGuard> {
     let (writer, guard) = tracing_appender::non_blocking(appender);
     let filter = EnvFilter::try_new(level).unwrap_or_else(|_| EnvFilter::new("info"));
     let file_layer = tracing_subscriber::fmt::layer().json().with_writer(writer);
-    tracing_subscriber::registry().with(filter).with(file_layer).try_init()
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(file_layer)
+        .try_init()
         .map_err(io::Error::other)?;
     Ok(guard)
 }
