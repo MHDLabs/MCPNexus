@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../.test-dist/src/index.js";
 
-const token = "test-relay-secret";
+const clientToken = "test-mcp-client-secret";
+const relayToken = "test-local-relay-secret";
 let dispatched = [];
 const relayStub = {
   async fetch(input, init) {
@@ -20,7 +21,8 @@ const relayStub = {
   },
 };
 const env = {
-  MCPNEXUS_AUTH_TOKEN: token,
+  MCPNEXUS_CLIENT_TOKEN: clientToken,
+  MCPNEXUS_RELAY_TOKEN: relayToken,
   RELAY: {
     idFromName: () => "primary",
     get: () => relayStub,
@@ -31,7 +33,7 @@ function request(path, { method = "POST", headers = {}, body } = {}) {
 }
 function legacyHeaders(extra = {}) {
   return {
-    authorization: "Bearer " + token,
+    authorization: "Bearer " + clientToken,
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
     "MCP-Protocol-Version": "2025-11-25",
@@ -49,11 +51,31 @@ test("WebSocket connect rejects foreign Origin headers", async () => {
   const response = await worker.fetch(request("/connect", {
     method: "GET",
     headers: {
-      authorization: "Bearer " + token,
+      authorization: "Bearer " + relayToken,
       origin: "https://attacker.example",
     },
   }), env);
   assert.equal(response.status, 403);
+});
+
+test("MCP client credential cannot open the daemon relay socket", async () => {
+  const response = await worker.fetch(request("/connect", {
+    method: "GET",
+    headers: { authorization: "Bearer " + clientToken },
+  }), env);
+  assert.equal(response.status, 401);
+});
+
+test("daemon relay credential cannot invoke the public MCP endpoint", async () => {
+  const response = await worker.fetch(request("/mcp", {
+    headers: {
+      authorization: "Bearer " + relayToken,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+  }), env);
+  assert.equal(response.status, 401);
 });
 
 test("MCP rejects missing bearer credentials", async () => {
@@ -67,7 +89,7 @@ test("MCP rejects missing bearer credentials", async () => {
 test("MCP rejects non-POST methods", async () => {
   const response = await worker.fetch(request("/mcp", {
     method: "GET",
-    headers: { authorization: "Bearer " + token },
+    headers: { authorization: "Bearer " + clientToken },
   }), env);
   assert.equal(response.status, 405);
   assert.equal(response.headers.get("allow"), "POST");
@@ -75,7 +97,7 @@ test("MCP rejects non-POST methods", async () => {
 
 test("MCP validates content type and JSON-RPC envelope", async () => {
   const wrongType = await worker.fetch(request("/mcp", {
-    headers: { authorization: "Bearer " + token, "content-type": "text/plain" },
+    headers: { authorization: "Bearer " + clientToken, "content-type": "text/plain" },
     body: "{}",
   }), env);
   assert.equal(wrongType.status, 415);
@@ -177,7 +199,7 @@ test("modern MCP requests validate required metadata headers", async () => {
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
-      authorization: "Bearer " + token,
+      authorization: "Bearer " + clientToken,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
@@ -201,7 +223,7 @@ test("modern MCP rejects mismatched method and name metadata", async () => {
     },
   };
   const headers = {
-    authorization: "Bearer " + token,
+    authorization: "Bearer " + clientToken,
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
     "MCP-Protocol-Version": "2026-07-28",
@@ -224,7 +246,7 @@ test("modern MCP rejects a mismatched Mcp-Method header", async () => {
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
-      authorization: "Bearer " + token,
+      authorization: "Bearer " + clientToken,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
@@ -248,7 +270,7 @@ test("modern MCP rejects a missing Mcp-Name for tools/call", async () => {
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
-      authorization: "Bearer " + token,
+      authorization: "Bearer " + clientToken,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
@@ -274,7 +296,7 @@ test("modern MCP decodes Base64 sentinel values in Mcp-Name", async () => {
   };
   const response = await worker.fetch(request("/mcp", {
     headers: {
-      authorization: "Bearer " + token,
+      authorization: "Bearer " + clientToken,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",

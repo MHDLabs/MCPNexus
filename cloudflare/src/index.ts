@@ -1,6 +1,7 @@
 export interface Env {
   RELAY: DurableObjectNamespace;
-  MCPNEXUS_AUTH_TOKEN: string;
+  MCPNEXUS_CLIENT_TOKEN: string;
+  MCPNEXUS_RELAY_TOKEN: string;
 }
 
 const MAX_MCP_REQUEST_BYTES = 2 * 1024 * 1024;
@@ -18,7 +19,7 @@ export default {
     }
 
     if (url.pathname === "/connect") {
-      if (!authorized(request, env)) return new Response("Unauthorized", { status: 401 });
+      if (!authorizedRelay(request, env)) return new Response("Unauthorized", { status: 401 });
       if (!validOrigin(request, url)) return new Response("Origin is not allowed", { status: 403 });
       const stub = env.RELAY.get(env.RELAY.idFromName("primary"));
       return stub.fetch(new Request("https://relay/connect", {
@@ -28,7 +29,7 @@ export default {
     }
 
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
-    if (!authorized(request, env)) return new Response("Unauthorized", { status: 401 });
+    if (!authorizedClient(request, env)) return new Response("Unauthorized", { status: 401 });
     if (!validOrigin(request, url)) return new Response("Origin is not allowed", { status: 403 });
     if (request.method !== "POST") {
       return new Response("Method not allowed", {
@@ -155,7 +156,7 @@ export class Relay {
     }
 
     if (url.pathname === "/connect") {
-      if (!authorized(request, this.env)) return new Response("Unauthorized", { status: 401 });
+      if (!authorizedRelay(request, this.env)) return new Response("Unauthorized", { status: 401 });
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
         return new Response("WebSocket upgrade required", { status: 426 });
       }
@@ -358,12 +359,19 @@ function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
-function authorized(request: Request, env: Env): boolean {
-  const expected = env.MCPNEXUS_AUTH_TOKEN;
+function bearerMatches(request: Request, expected: string | undefined): boolean {
   const authorization = request.headers.get("authorization") ?? "";
   const prefix = "Bearer ";
   if (!expected || !authorization.startsWith(prefix)) return false;
   return constantTimeEqual(authorization.slice(prefix.length), expected);
+}
+
+function authorizedClient(request: Request, env: Env): boolean {
+  return bearerMatches(request, env.MCPNEXUS_CLIENT_TOKEN);
+}
+
+function authorizedRelay(request: Request, env: Env): boolean {
+  return bearerMatches(request, env.MCPNEXUS_RELAY_TOKEN);
 }
 
 function jsonError(id: unknown, code: number, message: string, status: number): Response {
