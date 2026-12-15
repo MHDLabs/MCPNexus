@@ -87,7 +87,7 @@ fn initialize(params: &Value) -> Result<Value, (i64, String)> {
     }))
 }
 
-fn tools_list(registry: &ToolRegistry) -> Value {
+fn tools_list(registry: &ToolRegistry, modern: bool) -> Value {
     let tools: Vec<Value> = registry
         .list()
         .into_iter()
@@ -100,7 +100,11 @@ fn tools_list(registry: &ToolRegistry) -> Value {
             })
         })
         .collect();
-    json!({"tools":tools,"ttlMs":5_000,"cacheScope":"private"})
+    if modern {
+        json!({"tools":tools,"ttlMs":5_000,"cacheScope":"private"})
+    } else {
+        json!({"tools":tools})
+    }
 }
 
 async fn call_tool(
