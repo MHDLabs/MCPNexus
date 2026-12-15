@@ -32,6 +32,7 @@ package() {
   install -Dm755 target/release/mcpnexus-dashboard "${pkgdir}/usr/bin/mcpnexus-dashboard"
   install -Dm644 packaging/desktop/mcpnexus.desktop "${pkgdir}/usr/share/applications/mcpnexus.desktop"
   install -Dm644 crates/mcpnexus-dashboard/icons/icon.png "${pkgdir}/usr/share/icons/hicolor/64x64/apps/mcpnexus.png"
+  install -Dm755 packaging/firefox/mcpnexus-firefox-host "${pkgdir}/usr/bin/mcpnexus-firefox-host"
   install -Dm644 packaging/firefox/dev.mhdlabs.mcpnexus.json "${pkgdir}/usr/lib/mozilla/native-messaging-hosts/dev.mhdlabs.mcpnexus.json"
   install -d "${pkgdir}/usr/share/mcpnexus/firefox-extension"
   cp -a firefox-extension/. "${pkgdir}/usr/share/mcpnexus/firefox-extension/"
