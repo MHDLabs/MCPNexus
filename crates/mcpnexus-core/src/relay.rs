@@ -151,7 +151,8 @@ async fn connect_and_serve(
                                     "error":{"code":-32003,"message":"Local MCPNexus is at its concurrent request limit"}
                                 })
                             };
-                            let frame = json!({"type":"response","request_id":request_id,"payload":response});
+                            let frame =
+                        json!({"type":"response","request_id":request_id,"payload":response});
                             let _ = sender.send(Message::Text(frame.to_string().into())).await;
                             continue;
                         };
