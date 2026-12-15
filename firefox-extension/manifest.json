@@ -1,0 +1,23 @@
+{
+  "manifest_version": 2,
+  "name": "MCPNexus Firefox Bridge",
+  "version": "0.1.0",
+  "description": "Connects Firefox tab and page tools to the local MCPNexus daemon.",
+  "permissions": ["nativeMessaging", "tabs", "activeTab", "storage", "<all_urls>"],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "mcpnexus@mhdlabs.dev",
+      "strict_min_version": "115.0"
+    }
+  }
+}
