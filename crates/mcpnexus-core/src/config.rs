@@ -1,0 +1,110 @@
+use directories::ProjectDirs;
+use serde::{Deserialize, Serialize};
+use std::{fs, io, path::PathBuf};
+
+#[derive(Debug, Clone)]
+pub struct AppPaths {
+    pub config_dir: PathBuf,
+    pub config_file: PathBuf,
+    pub data_dir: PathBuf,
+    pub log_dir: PathBuf,
+    pub socket_file: PathBuf,
+}
+
+impl AppPaths {
+    pub fn discover() -> io::Result<Self> {
+        let dirs = ProjectDirs::from("dev", "MHDLabs", "MCPNexus")
+            .ok_or_else(|| io::Error::other("could not determine user directories"))?;
+        let config_dir = dirs.config_dir().to_path_buf();
+        let data_dir = dirs.data_dir().to_path_buf();
+        let runtime_dir = dirs.runtime_dir().map(PathBuf::from)
+            .unwrap_or_else(|| dirs.cache_dir().to_path_buf());
+        Ok(Self {
+            config_file: config_dir.join("config.toml"),
+            config_dir,
+            log_dir: data_dir.join("logs"),
+            data_dir,
+            socket_file: runtime_dir.join("mcpnexus.sock"),
+        })
+    }
+
+    pub fn ensure(&self) -> io::Result<()> {
+        fs::create_dir_all(&self.config_dir)?;
+        fs::create_dir_all(&self.data_dir)?;
+        fs::create_dir_all(&self.log_dir)?;
+        if let Some(parent) = self.socket_file.parent() { fs::create_dir_all(parent)?; }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppConfig {
+    pub log_level: String,
+    pub request_timeout_seconds: u64,
+    pub disabled_tools: Vec<String>,
+    pub cloudflare: CloudflareConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CloudflareConfig {
+    pub account_id: Option<String>,
+    pub worker_name: String,
+    pub endpoint: Option<String>,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            log_level: "info".into(),
+            request_timeout_seconds: 30,
+            disabled_tools: Vec::new(),
+            cloudflare: CloudflareConfig {
+                account_id: None, worker_name: "mcpnexus".into(), endpoint: None,
+            },
+        }
+    }
+}
+
+impl AppConfig {
+    pub fn load(paths: &AppPaths) -> io::Result<Self> {
+        if !paths.config_file.exists() {
+            let config = Self::default();
+            config.save(paths)?;
+            return Ok(config);
+        }
+        let source = fs::read_to_string(&paths.config_file)?;
+        toml::from_str(&source).map_err(io::Error::other)
+    }
+
+    pub fn save(&self, paths: &AppPaths) -> io::Result<()> {
+        paths.ensure()?;
+        let serialized = toml::to_string_pretty(self).map_err(io::Error::other)?;
+        let temp = paths.config_file.with_extension("toml.tmp");
+        fs::write(&temp, serialized)?;
+        fs::rename(temp, &paths.config_file)
+    }
+
+    pub fn masked_toml(&self) -> io::Result<String> {
+        toml::to_string_pretty(self).map_err(io::Error::other)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn config_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths {
+            config_dir: dir.path().into(), config_file: dir.path().join("config.toml"),
+            data_dir: dir.path().into(), log_dir: dir.path().join("logs"),
+            socket_file: dir.path().join("mcpnexus.sock"),
+        };
+        AppConfig::default().save(&paths).unwrap();
+        let loaded = AppConfig::load(&paths).unwrap();
+        assert_eq!(loaded.log_level, "info");
+        assert_eq!(loaded.request_timeout_seconds, 30);
+    }
+}

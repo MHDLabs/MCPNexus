@@ -1,0 +1,139 @@
+use anyhow::{Context, Result, bail};
+use clap::{Parser, Subcommand};
+use mcpnexus_core::{AppConfig, AppPaths, IpcAction, request, run_daemon};
+use serde_json::Value;
+use std::{process::{Command, Stdio}, time::Duration};
+
+#[derive(Parser)]
+#[command(name = "mhd-mcp", version, about = "Manage the local MCPNexus runtime")]
+struct Cli { #[command(subcommand)] command: Commands }
+
+#[derive(Subcommand)]
+enum Commands {
+    Start,
+    Daemon,
+    Stop,
+    Restart,
+    Status,
+    Logs {
+        #[arg(long)] follow: bool,
+        #[arg(short = 'n', long, default_value_t = 50)] lines: usize,
+    },
+    Cloudflare { #[command(subcommand)] command: CloudflareCommands },
+    Tools { #[command(subcommand)] command: ToolCommands },
+    Mcp { #[command(subcommand)] command: McpCommands },
+    Config { #[command(subcommand)] command: ConfigCommands },
+    Dashboard,
+}
+#[derive(Subcommand)]
+enum CloudflareCommands { Setup, Status, Deploy }
+#[derive(Subcommand)]
+enum ToolCommands { List, Info { name: String }, Enable { name: String }, Disable { name: String } }
+#[derive(Subcommand)]
+enum McpCommands { Status, Clients }
+#[derive(Subcommand)]
+enum ConfigCommands { Show, Edit }
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let cli = Cli::parse();
+    let paths = AppPaths::discover().context("cannot determine MCPNexus directories")?;
+    match cli.command {
+        Commands::Daemon => run_daemon().await.context("daemon stopped with an error")?,
+        Commands::Start => start(&paths).await?,
+        Commands::Stop => stop(&paths).await?,
+        Commands::Restart => { stop(&paths).await?; start(&paths).await?; }
+        Commands::Status => print_response(&paths, IpcAction::Status).await?,
+        Commands::Logs { follow, lines } => logs(&paths, follow, lines).await?,
+        Commands::Cloudflare { command } => match command {
+            CloudflareCommands::Setup => bail!("Cloudflare provisioning is scheduled for the relay milestone."),
+            CloudflareCommands::Status => bail!("Cloudflare relay is not implemented yet."),
+            CloudflareCommands::Deploy => bail!("Cloudflare deployment is not implemented yet."),
+        },
+        Commands::Tools { command } => match command {
+            ToolCommands::List => print_response(&paths, IpcAction::ToolsList).await?,
+            ToolCommands::Info { name } => print_response(&paths, IpcAction::ToolsInfo { name }).await?,
+            ToolCommands::Enable { name } => print_response(&paths, IpcAction::ToolsSetEnabled { name, enabled: true }).await?,
+            ToolCommands::Disable { name } => print_response(&paths, IpcAction::ToolsSetEnabled { name, enabled: false }).await?,
+        },
+        Commands::Mcp { command } => match command {
+            McpCommands::Status => bail!("The MCP endpoint is not implemented yet."),
+            McpCommands::Clients => bail!("MCP client tracking is not implemented yet."),
+        },
+        Commands::Config { command } => match command {
+            ConfigCommands::Show => {
+                let config = AppConfig::load(&paths)?;
+                print!("{}", config.masked_toml()?);
+            }
+            ConfigCommands::Edit => edit_config(&paths)?,
+        },
+        Commands::Dashboard => bail!("The Tauri dashboard is not implemented yet."),
+    }
+    Ok(())
+}
+
+async fn start(paths: &AppPaths) -> Result<()> {
+    paths.ensure()?;
+    if let Ok(response) = request(&paths.socket_file, IpcAction::Status).await {
+        if response.ok { println!("MCPNexus is already running."); return Ok(()); }
+    }
+    let executable = std::env::current_exe()?;
+    Command::new(executable).arg("daemon")
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+        .spawn().context("failed to spawn daemon")?;
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        if let Ok(response) = request(&paths.socket_file, IpcAction::Status).await {
+            if response.ok { println!("MCPNexus daemon started."); return Ok(()); }
+        }
+    }
+    bail!("daemon did not become ready; inspect the daemon log file")
+}
+
+async fn stop(paths: &AppPaths) -> Result<()> {
+    let response = request(&paths.socket_file, IpcAction::Shutdown).await?;
+    ensure_ok(response)?;
+    println!("Shutdown requested.");
+    Ok(())
+}
+
+async fn print_response(paths: &AppPaths, action: IpcAction) -> Result<()> {
+    let response = request(&paths.socket_file, action).await?;
+    ensure_ok(response)
+}
+
+fn ensure_ok(response: mcpnexus_core::IpcResponse) -> Result<()> {
+    if !response.ok { bail!("{}", response.error.unwrap_or_else(|| "daemon request failed".into())); }
+    if let Some(data) = response.data { println!("{}", serde_json::to_string_pretty(&data)?); }
+    Ok(())
+}
+
+async fn logs(paths: &AppPaths, follow: bool, lines: usize) -> Result<()> {
+    let mut printed = 0usize;
+    loop {
+        let response = request(&paths.socket_file, IpcAction::Logs { lines }).await?;
+        let data = response.data.unwrap_or(Value::Null);
+        if let Some(items) = data.get("lines").and_then(Value::as_array) {
+            let start = if follow { printed.min(items.len()) } else { 0 };
+            for item in items.iter().skip(start) {
+                if let Some(line) = item.as_str() { println!("{line}"); }
+            }
+            printed = items.len();
+        }
+        if !follow { break; }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    Ok(())
+}
+
+fn edit_config(paths: &AppPaths) -> Result<()> {
+    paths.ensure()?;
+    if !paths.config_file.exists() { AppConfig::default().save(paths)?; }
+    let editor = std::env::var("VISUAL").or_else(|_| std::env::var("EDITOR"))
+        .unwrap_or_else(|_| "vi".into());
+    let status = Command::new(editor).arg(&paths.config_file).status()
+        .context("failed to launch configured editor")?;
+    if !status.success() { bail!("editor exited with {status}"); }
+    let _ = AppConfig::load(paths).context("edited configuration is invalid")?;
+    Ok(())
+}

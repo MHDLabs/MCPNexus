@@ -1,0 +1,13 @@
+//! Shared, headless MCPNexus runtime primitives.
+pub mod config;
+pub mod daemon;
+pub mod ipc;
+pub mod logging;
+pub mod registry;
+
+pub use config::{AppConfig, AppPaths};
+pub use daemon::{DaemonError, run_daemon};
+pub use ipc::{IpcAction, IpcRequest, IpcResponse, request};
+pub use registry::{ToolDefinition, ToolRegistry, ToolState};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
