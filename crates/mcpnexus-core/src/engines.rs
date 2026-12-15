@@ -34,21 +34,44 @@ pub struct TerminalManager {
 impl TerminalManager {
     pub async fn start(&self, args: &Value) -> Result<Value, String> {
         let program = required_string(args, "command")?;
-        let arguments = args.get("args").and_then(Value::as_array).cloned().unwrap_or_default();
+        let arguments = args
+            .get("args")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         let mut command = TokioCommand::new(program);
         for argument in arguments {
-            command.arg(argument.as_str().ok_or_else(|| "all command args must be strings".to_owned())?);
+            command.arg(
+                argument
+                    .as_str()
+                    .ok_or_else(|| "all command args must be strings".to_owned())?,
+            );
         }
         if let Some(cwd) = args.get("cwd").and_then(Value::as_str) {
             command.current_dir(cwd);
         }
-        let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped())
-            .stderr(Stdio::piped()).kill_on_drop(true).spawn()
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
             .map_err(|error| format!("could not start {program}: {error}"))?;
-        let pid = child.id().ok_or_else(|| "started process did not expose a PID".to_owned())?;
-        let stdin = child.stdin.take().ok_or_else(|| "terminal stdin is unavailable".to_owned())?;
-        let stdout = child.stdout.take().ok_or_else(|| "terminal stdout is unavailable".to_owned())?;
-        let stderr = child.stderr.take().ok_or_else(|| "terminal stderr is unavailable".to_owned())?;
+        let pid = child
+            .id()
+            .ok_or_else(|| "started process did not expose a PID".to_owned())?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| "terminal stdin is unavailable".to_owned())?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "terminal stdout is unavailable".to_owned())?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| "terminal stderr is unavailable".to_owned())?;
         let output = Arc::new(AsyncMutex::new(VecDeque::new()));
         let exit_status = Arc::new(AsyncMutex::new(None));
 
@@ -88,12 +111,19 @@ impl TerminalManager {
 
     pub async fn send_input(&self, args: &Value) -> Result<Value, String> {
         let id = required_string(args, "session_id")?;
-        let input = args.get("input").and_then(Value::as_str)
+        let input = args
+            .get("input")
+            .and_then(Value::as_str)
             .ok_or_else(|| "missing string argument: input".to_owned())?;
         let session = self.get(id).await?;
         let mut stdin = session.stdin.lock().await;
-        let writer = stdin.as_mut().ok_or_else(|| "terminal input is closed".to_owned())?;
-        writer.write_all(input.as_bytes()).await.map_err(|error| error.to_string())?;
+        let writer = stdin
+            .as_mut()
+            .ok_or_else(|| "terminal input is closed".to_owned())?;
+        writer
+            .write_all(input.as_bytes())
+            .await
+            .map_err(|error| error.to_string())?;
         writer.flush().await.map_err(|error| error.to_string())?;
         Ok(json!({"session_id":id,"sent_bytes":input.len()}))
     }
@@ -105,7 +135,9 @@ impl TerminalManager {
             return Ok(json!({"session_id":id,"stopped":false,"state":"exited"}));
         }
         let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
-        if result != 0 { return Err(std::io::Error::last_os_error().to_string()); }
+        if result != 0 {
+            return Err(std::io::Error::last_os_error().to_string());
+        }
         Ok(json!({"session_id":id,"pid":session.pid,"signal":"SIGTERM","stopped":true}))
     }
 
@@ -126,7 +158,11 @@ impl TerminalManager {
 
     pub async fn close(&self, args: &Value) -> Result<Value, String> {
         let id = required_string(args, "session_id")?;
-        let session = self.sessions.lock().await.remove(id)
+        let session = self
+            .sessions
+            .lock()
+            .await
+            .remove(id)
             .ok_or_else(|| format!("unknown terminal session: {id}"))?;
         if session.exit_status.lock().await.is_none() {
             let _ = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
@@ -135,7 +171,11 @@ impl TerminalManager {
     }
 
     async fn get(&self, id: &str) -> Result<Arc<TerminalSession>, String> {
-        self.sessions.lock().await.get(id).cloned()
+        self.sessions
+            .lock()
+            .await
+            .get(id)
+            .cloned()
             .ok_or_else(|| format!("unknown terminal session: {id}"))
     }
 }
