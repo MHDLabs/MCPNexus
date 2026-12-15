@@ -378,20 +378,29 @@ mod tests {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
         let firefox = crate::firefox::FirefoxManager::default();
-        let response = handle(json!({
-            "jsonrpc":"2.0","id":1,"method":"server/discover",
-            "params":{"_meta":{
-                "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION,
-                "io.modelcontextprotocol/clientCapabilities":{}
-            }}
-        }), &registry, &terminals, &firefox).await.unwrap();
+        let response = handle(
+            json!({
+                "jsonrpc":"2.0","id":1,"method":"server/discover",
+                "params":{"_meta":{
+                    "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION,
+                    "io.modelcontextprotocol/clientCapabilities":{}
+                }}
+            }),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
         assert_eq!(
             response["result"]["supportedVersions"][0],
             MODERN_PROTOCOL_VERSION
         );
         assert_eq!(response["result"]["resultType"], "complete");
         assert_eq!(response["result"]["cacheScope"], "private");
-        assert!(response["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"].is_string());
+        assert!(
+            response["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"].is_string()
+        );
     }
 
     #[tokio::test]
@@ -403,22 +412,36 @@ mod tests {
             "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION,
             "io.modelcontextprotocol/clientCapabilities":{}
         });
-        let list = handle(json!({
-            "jsonrpc":"2.0","id":2,"method":"tools/list",
-            "params":{"_meta":meta.clone()}
-        }), &registry, &terminals, &firefox).await.unwrap();
+        let list = handle(
+            json!({
+                "jsonrpc":"2.0","id":2,"method":"tools/list",
+                "params":{"_meta":meta.clone()}
+            }),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
         assert_eq!(list["result"]["resultType"], "complete");
         assert_eq!(list["result"]["cacheScope"], "private");
         assert!(list["result"]["tools"].is_array());
 
-        let call = handle(json!({
-            "jsonrpc":"2.0","id":3,"method":"tools/call",
-            "params":{
-                "name":"system_info",
-                "arguments":{},
-                "_meta":meta
-            }
-        }), &registry, &terminals, &firefox).await.unwrap();
+        let call = handle(
+            json!({
+                "jsonrpc":"2.0","id":3,"method":"tools/call",
+                "params":{
+                    "name":"system_info",
+                    "arguments":{},
+                    "_meta":meta
+                }
+            }),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
         assert_eq!(call["result"]["resultType"], "complete");
         assert_eq!(call["result"]["isError"], false);
     }
@@ -428,12 +451,19 @@ mod tests {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
         let firefox = crate::firefox::FirefoxManager::default();
-        let response = handle(json!({
-            "jsonrpc":"2.0","id":4,"method":"tools/list",
-            "params":{"_meta":{
-                "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION
-            }}
-        }), &registry, &terminals, &firefox).await.unwrap();
+        let response = handle(
+            json!({
+                "jsonrpc":"2.0","id":4,"method":"tools/list",
+                "params":{"_meta":{
+                    "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION
+                }}
+            }),
+            &registry,
+            &terminals,
+            &firefox,
+        )
+        .await
+        .unwrap();
         assert_eq!(response["error"]["code"], -32602);
     }
 
