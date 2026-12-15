@@ -1,6 +1,7 @@
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::PathBuf};
+use std::os::unix::fs::PermissionsExt;
 
 #[derive(Debug, Clone)]
 pub struct AppPaths {
@@ -34,8 +35,12 @@ impl AppPaths {
         fs::create_dir_all(&self.config_dir)?;
         fs::create_dir_all(&self.data_dir)?;
         fs::create_dir_all(&self.log_dir)?;
+        set_private_dir(&self.config_dir)?;
+        set_private_dir(&self.data_dir)?;
+        set_private_dir(&self.log_dir)?;
         if let Some(parent) = self.socket_file.parent() {
             fs::create_dir_all(parent)?;
+            set_private_dir(parent)?;
         }
         Ok(())
     }
@@ -81,6 +86,14 @@ impl Default for AppConfig {
     }
 }
 
+fn set_private_dir(path: &std::path::Path) -> io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+}
+
+fn set_private_file(path: &std::path::Path) -> io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+}
+
 impl AppConfig {
     pub fn load(paths: &AppPaths) -> io::Result<Self> {
         if !paths.config_file.exists() {
@@ -88,6 +101,7 @@ impl AppConfig {
             config.save(paths)?;
             return Ok(config);
         }
+        set_private_file(&paths.config_file)?;
         let source = fs::read_to_string(&paths.config_file)?;
         toml::from_str(&source).map_err(io::Error::other)
     }
@@ -97,7 +111,9 @@ impl AppConfig {
         let serialized = toml::to_string_pretty(self).map_err(io::Error::other)?;
         let temp = paths.config_file.with_extension("toml.tmp");
         fs::write(&temp, serialized)?;
-        fs::rename(temp, &paths.config_file)
+        set_private_file(&temp)?;
+        fs::rename(temp, &paths.config_file)?;
+        set_private_file(&paths.config_file)
     }
 
     pub fn masked_toml(&self) -> io::Result<String> {
@@ -126,6 +142,24 @@ mod tests {
         let loaded = AppConfig::load(&paths).unwrap();
         assert_eq!(loaded.log_level, "info");
         assert_eq!(loaded.request_timeout_seconds, 30);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn config_and_state_directories_are_private() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths {
+            config_dir: dir.path().join("config"),
+            config_file: dir.path().join("config/config.toml"),
+            data_dir: dir.path().join("data"),
+            log_dir: dir.path().join("data/logs"),
+            socket_file: dir.path().join("run/mcpnexus.sock"),
+        };
+        paths.ensure().unwrap();
+        AppConfig::default().save(&paths).unwrap();
+        assert_eq!(fs::metadata(&paths.config_dir).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(fs::metadata(&paths.data_dir).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(fs::metadata(&paths.config_file).unwrap().permissions().mode() & 0o777, 0o600);
     }
 
     #[test]
