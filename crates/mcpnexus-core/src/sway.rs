@@ -224,8 +224,10 @@ pub async fn pointer_move(args: &Value) -> Result<Value, String> {
         .get("y")
         .and_then(Value::as_i64)
         .ok_or_else(|| "missing integer argument: y".to_owned())?;
-    let x = i32::try_from(x).map_err(|_| "x is outside the supported coordinate range".to_owned())?;
-    let y = i32::try_from(y).map_err(|_| "y is outside the supported coordinate range".to_owned())?;
+    let x =
+        i32::try_from(x).map_err(|_| "x is outside the supported coordinate range".to_owned())?;
+    let y =
+        i32::try_from(y).map_err(|_| "y is outside the supported coordinate range".to_owned())?;
     let x_arg = x.to_string();
     let y_arg = y.to_string();
     helper(
@@ -267,10 +269,7 @@ pub async fn scroll(args: &Value) -> Result<Value, String> {
         .get("vertical")
         .and_then(Value::as_i64)
         .ok_or_else(|| "missing integer argument: vertical".to_owned())?;
-    let horizontal = args
-        .get("horizontal")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
+    let horizontal = args.get("horizontal").and_then(Value::as_i64).unwrap_or(0);
     let horizontal = i32::try_from(horizontal)
         .map_err(|_| "horizontal scroll is outside the supported range".to_owned())?
         .clamp(-1000, 1000);
