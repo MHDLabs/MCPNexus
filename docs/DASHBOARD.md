@@ -1,5 +1,13 @@
 # Desktop Dashboard Specification
 
+## Implementation status
+
+The first Tauri 2 dashboard implementation is present in `crates/mcpnexus-dashboard` and is included in the Arch Linux CI build. It uses the shared Core IPC for status, tool listing/invocation, enablement and logs. It also exposes Cloudflare endpoint configuration, deploy/status, MCP status and relay health. The local frontend is static HTML/CSS/JavaScript; no frontend framework or remote UI is loaded.
+
+Implemented pages: Overview, Cloudflare Relay, Desktop capability snapshot, MCP Tools, Connections/relay health, Logs and Settings. Firefox and Terminal pages are explicitly placeholders until their dedicated browser and terminal-management views are completed. The Connections page accurately reports the current stateless transport instead of inventing named client sessions.
+
+The tray menu currently provides Open Dashboard, Start Runtime, Stop Runtime, Restart Runtime, View Logs and Quit Dashboard. Closing the window hides it; quitting the dashboard does not stop the independent daemon. Runtime behavior on an actual SwayFX/Waybar session is still unverified.
+
 ## 1. Purpose
 
 The MCPNexus dashboard is a local desktop management application built with Tauri 2. It provides a graphical view of the local Core and a convenient place to manage its services, relay, tools, and activity.
@@ -110,7 +118,7 @@ Provide local configuration for:
 
 The dashboard should integrate with the Linux StatusNotifierItem/AppIndicator ecosystem and be usable with a compatible tray host.
 
-Planned menu:
+Implemented menu:
 
 - Open Dashboard
 - Pause Service / Resume Service
@@ -127,14 +135,14 @@ The desired behavior is:
 - Closing or hiding the dashboard window keeps the daemon running.
 - The window can be reopened from the tray.
 - The service can be paused/resumed or restarted from the tray.
-- A separate explicit Quit action stops the daemon and exits the application, according to the final lifecycle design.
+- Quit Dashboard exits the GUI process while leaving the independently managed daemon running.
 - Dashboard crashes or webview reloads must not implicitly terminate the Core daemon.
 
-The exact close-to-tray behavior should be configurable if platform conventions require it.
+The current close-to-tray behavior is fixed: closing the window hides it. A configurable preference is not implemented yet.
 
 ## 6. Startup integration
 
-An optional “start with user session” setting is planned. It should start the local runtime and tray app according to the chosen lifecycle design, without requiring the dashboard window to stay visible.
+An optional “start with user session” setting is not implemented yet. It should start the local runtime and tray app according to the chosen lifecycle design, without requiring the dashboard window to stay visible.
 
 Headless service startup must remain possible independently from the desktop startup option.
 
