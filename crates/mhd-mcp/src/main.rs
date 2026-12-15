@@ -494,7 +494,7 @@ async fn native_host(paths: &AppPaths) -> Result<()> {
     .context("timed out connecting to the MCPNexus daemon")?
     .context("MCPNexus daemon is not running")?;
     let (read, mut write) = stream.into_split();
-    write.write_all(b"{\\"type\\":\\"host_connected\\"}\\n").await?;
+    write.write_all(b"{\"type\":\"host_connected\"}\n").await?;
 
     let mut socket_reader = BufReader::new(read);
     let mut handshake = String::new();
@@ -520,7 +520,7 @@ async fn native_host(paths: &AppPaths) -> Result<()> {
             incoming = read_native_message(&mut stdin) => match incoming {
                 Ok(Some(payload)) => {
                     let mut line = serde_json::to_vec(&payload)?;
-                    line.push(b'\\n');
+                    line.push(b'\n');
                     write.write_all(&line).await?;
                 }
                 Ok(None) => break,
