@@ -57,6 +57,11 @@ enum ToolCommands {
     Info { name: String },
     Enable { name: String },
     Disable { name: String },
+    Call {
+        name: String,
+        #[arg(long, default_value = "{}")]
+        arguments: String,
+    },
 }
 #[derive(Subcommand)]
 enum McpCommands {
