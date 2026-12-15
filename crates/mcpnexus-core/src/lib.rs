@@ -1,5 +1,6 @@
 //! Shared, headless MCPNexus runtime primitives.
 pub mod accessibility;
+pub mod accessibility;
 pub mod config;
 pub mod daemon;
 pub mod engines;
