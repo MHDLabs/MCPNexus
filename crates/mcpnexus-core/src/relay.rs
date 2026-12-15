@@ -20,7 +20,7 @@ pub async fn run_relay_loop(
 ) {
     let Some(token) = config
         .cloudflare
-        .auth_token
+        .relay_token
         .clone()
         .filter(|value| !value.is_empty())
     else {

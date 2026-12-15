@@ -91,7 +91,9 @@ pub struct CloudflareConfig {
     pub account_id: Option<String>,
     pub worker_name: String,
     pub endpoint: Option<String>,
-    pub auth_token: Option<String>,
+    #[serde(alias = "auth_token")]
+    pub relay_token: Option<String>,
+    pub client_token: Option<String>,
 }
 
 impl Default for CloudflareConfig {
@@ -100,7 +102,8 @@ impl Default for CloudflareConfig {
             account_id: None,
             worker_name: "mcpnexus".into(),
             endpoint: None,
-            auth_token: None,
+            relay_token: None,
+            client_token: None,
         }
     }
 }
@@ -149,7 +152,7 @@ impl AppConfig {
 
     pub fn masked_toml(&self) -> io::Result<String> {
         let mut safe = self.clone();
-        if safe.cloudflare.auth_token.is_some() {
+        if safe.cloudflare.relay_token.is_some() {
             safe.cloudflare.auth_token = Some("********".into());
         }
         toml::to_string_pretty(&safe).map_err(io::Error::other)
@@ -226,11 +229,22 @@ mod tests {
     }
 
     #[test]
+    fn legacy_shared_token_migrates_to_daemon_relay_credential() {
+        let config: AppConfig = toml::from_str(r#"
+            [cloudflare]
+            auth_token = "legacy-secret"
+        "#).unwrap();
+        assert_eq!(config.cloudflare.relay_token.as_deref(), Some("legacy-secret"));
+        assert!(config.cloudflare.client_token.is_none());
+    }
+
+    #[test]
     fn config_display_masks_relay_secret() {
         let mut config = AppConfig::default();
         config.cloudflare.auth_token = Some("private-relay-token".into());
         let shown = config.masked_toml().unwrap();
         assert!(!shown.contains("private-relay-token"));
+        assert!(!shown.contains("private-client-token"));
         assert!(shown.contains("********"));
     }
 }
