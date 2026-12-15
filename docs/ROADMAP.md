@@ -70,7 +70,9 @@ Exit criteria: the Core can invoke and return real system, filesystem, process a
 
 ## Milestone 4 — SwayFX desktop and accessibility engines
 
-**Status: Planned**
+**Status: In progress — initial Sway IPC and helper-backed desktop subset implemented; target session verification pending.**
+
+Implemented in source: Sway IPC framing, tree/window listing and inspection, focus/resize commands, grim PNG capture, ydotool pointer movement/clicks, and wtype text/hotkey helpers. Capability reporting checks the current Sway socket and helper presence. Scroll support and AT-SPI2 integration are not implemented yet; helper presence does not guarantee runtime permissions.
 
 - Integrate Sway IPC for window listing, inspection, focus and supported management.
 - Implement single screenshot capture using the available PipeWire/ScreenCast portal path.
