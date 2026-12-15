@@ -19,7 +19,7 @@ The Rust Tool Registry is the source of truth. The dashboard and CLI must inspec
 | Candidate tool | Purpose | Planned result |
 |---|---|---|
 | desktop_screenshot | Capture the active desktop or selected output | Image content plus capture metadata |
-| desktop_click | Click at a screen coordinate | Operation status and target coordinates |
+| desktop_click, desktop_scroll | Click at a screen coordinate | Operation status and target coordinates |
 | desktop_double_click | Double-click at a screen coordinate | Operation status |
 | desktop_move_mouse | Move the pointer to a coordinate | Operation status |
 | desktop_scroll | Scroll at a coordinate or current pointer position | Operation status |
