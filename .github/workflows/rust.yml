@@ -55,6 +55,17 @@ jobs:
       - name: Install Worker dependencies
         working-directory: cloudflare
         run: npm install --no-audit --no-fund
+      - name: Commit Worker lockfile on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ ! -f cloudflare/package-lock.json ] || ! git status --porcelain -- cloudflare/package-lock.json | grep -q .; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cloudflare/package-lock.json
+          git commit -m "build(cloudflare): lock Worker dependencies"
+          git push
       - name: Type-check Worker
         working-directory: cloudflare
         run: npm run typecheck
