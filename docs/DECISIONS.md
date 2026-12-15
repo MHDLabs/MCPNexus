@@ -102,6 +102,16 @@ The approved MVP includes the shared Rust Core, all documented local engines, CL
 
 **Consequence:** All listed components remain in the MVP roadmap. Delivery is phased to preserve a working foundation and avoid duplicate implementations. Approval of scope does not mean the features are already implemented.
 
+## ADR-011 — Initial Core IPC and workspace baseline
+
+**Status: Accepted for the initial Linux implementation**
+
+The first implementation uses a two-crate Cargo workspace (`mcpnexus-core` and `mhd-mcp`) and newline-delimited JSON request/response messages over a per-user Unix domain socket. The daemon owns runtime state; CLI commands are IPC clients. Request IDs are echoed and checked by clients.
+
+**Reason:** This keeps the headless runtime independent of Tauri and provides a small local management contract that can later be consumed by the dashboard.
+
+**Consequence:** The IPC contract is an internal MVP interface and may evolve before external stability guarantees. The current implementation is Linux-specific by design and still requires build/runtime verification.
+
 ## Open implementation decisions
 
 Resolve these when the corresponding phase begins; do not freeze details prematurely:
