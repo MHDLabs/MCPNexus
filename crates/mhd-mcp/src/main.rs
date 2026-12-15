@@ -275,12 +275,30 @@ fn ensure_cloudflare_template(paths: &AppPaths) -> Result<PathBuf> {
     let root = cloudflare_template_dir(paths);
     let source_dir = root.join("src");
     fs::create_dir_all(&source_dir)?;
-    fs::write(root.join("wrangler.toml"), include_str!("../../../cloudflare/wrangler.toml"))?;
-    fs::write(root.join("package.json"), include_str!("../../../cloudflare/package.json"))?;
-    fs::write(root.join("package-lock.json"), include_str!("../../../cloudflare/package-lock.json"))?;
-    fs::write(root.join("tsconfig.json"), include_str!("../../../cloudflare/tsconfig.json"))?;
-    fs::write(root.join("README.md"), include_str!("../../../cloudflare/README.md"))?;
-    fs::write(source_dir.join("index.ts"), include_str!("../../../cloudflare/src/index.ts"))?;
+    fs::write(
+        root.join("wrangler.toml"),
+        include_str!("../../../cloudflare/wrangler.toml"),
+    )?;
+    fs::write(
+        root.join("package.json"),
+        include_str!("../../../cloudflare/package.json"),
+    )?;
+    fs::write(
+        root.join("package-lock.json"),
+        include_str!("../../../cloudflare/package-lock.json"),
+    )?;
+    fs::write(
+        root.join("tsconfig.json"),
+        include_str!("../../../cloudflare/tsconfig.json"),
+    )?;
+    fs::write(
+        root.join("README.md"),
+        include_str!("../../../cloudflare/README.md"),
+    )?;
+    fs::write(
+        source_dir.join("index.ts"),
+        include_str!("../../../cloudflare/src/index.ts"),
+    )?;
     Ok(root)
 }
 
@@ -288,7 +306,12 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
     let template = ensure_cloudflare_template(paths)?;
     let mut config = AppConfig::load(paths)?;
-    if config.cloudflare.auth_token.as_deref().is_none_or(str::is_empty) {
+    if config
+        .cloudflare
+        .auth_token
+        .as_deref()
+        .is_none_or(str::is_empty)
+    {
         config.cloudflare.auth_token = Some(uuid::Uuid::new_v4().simple().to_string());
     }
 
@@ -314,15 +337,27 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
 
 async fn cloudflare_status(paths: &AppPaths) -> Result<()> {
     let config = AppConfig::load(paths)?;
-    let endpoint = config.cloudflare.endpoint.as_deref()
-        .ok_or_else(|| anyhow::anyhow!("Worker URL is not configured; run mhd-mcp cloudflare setup"))?;
+    let endpoint = config.cloudflare.endpoint.as_deref().ok_or_else(|| {
+        anyhow::anyhow!("Worker URL is not configured; run mhd-mcp cloudflare setup")
+    })?;
     let url = format!("{}/health", endpoint.trim_end_matches('/'));
     let output = tokio::process::Command::new("curl")
-        .args(["--fail", "--silent", "--show-error", "--max-time", "10", &url])
-        .output().await
+        .args([
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "10",
+            &url,
+        ])
+        .output()
+        .await
         .context("curl is required to query Cloudflare relay status")?;
     if !output.status.success() {
-        bail!("Cloudflare health request failed: {}", String::from_utf8_lossy(&output.stderr));
+        bail!(
+            "Cloudflare health request failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
     println!("{}", String::from_utf8_lossy(&output.stdout));
     Ok(())
@@ -332,23 +367,32 @@ async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
     let template = ensure_cloudflare_template(paths)?;
     let config = AppConfig::load(paths)?;
-    let token = config.cloudflare.auth_token.as_deref()
+    let token = config
+        .cloudflare
+        .auth_token
+        .as_deref()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before deployment"))?;
 
     let install = tokio::process::Command::new("npm")
         .args(["ci", "--no-audit", "--no-fund"])
         .current_dir(&template)
-        .status().await
+        .status()
+        .await
         .context("npm is required to install Cloudflare Worker tooling")?;
-    if !install.success() { bail!("npm ci failed with {install}"); }
+    if !install.success() {
+        bail!("npm ci failed with {install}");
+    }
 
     let deploy = tokio::process::Command::new("npx")
         .args(["wrangler", "deploy"])
         .current_dir(&template)
-        .status().await
+        .status()
+        .await
         .context("Wrangler could not be started; ensure Cloudflare login is configured")?;
-    if !deploy.success() { bail!("wrangler deploy failed with {deploy}"); }
+    if !deploy.success() {
+        bail!("wrangler deploy failed with {deploy}");
+    }
 
     let mut secret = Command::new("npx")
         .args(["wrangler", "secret", "put", "MCPNEXUS_AUTH_TOKEN"])
