@@ -4,119 +4,111 @@
 
 MCPNexus is a local computer-control runtime that exposes a user's own computer to cloud-based AI agents through the Model Context Protocol (MCP).
 
-The cloud agent performs reasoning and decides which tools to call. MCPNexus receives those requests, executes the corresponding actions on the user's machine, and returns structured results. MCPNexus does not include or run a local language model.
+The cloud agent performs reasoning and decides which tools to call. MCPNexus receives requests, executes actions on the user's machine, and returns structured results. It does not include or run a local language model or autonomous agent.
 
-The product is intended to make a normal personal computer available as an MCP tool environment without requiring a public inbound port, a rented VPS, or a centrally hosted MHDLabs relay.
+The product makes a personal computer available as an MCP tool environment without requiring a public inbound port, rented VPS, or centrally hosted MHDLabs relay.
 
-## 2. The problem
+## 2. Product goals
 
-Cloud AI agents often need access to the user's real working environment: the open desktop session, an authenticated browser, local files, a terminal, running processes, and system state.
+The approved MVP includes:
 
-A cloud-only tool cannot directly see these resources. A local runtime can, but exposing it safely and reliably across NAT and changing networks is difficult.
+1. One shared Rust runtime for desktop, browser, filesystem, terminal, process and system capabilities.
+2. A standards-based MCP interface for compatible cloud clients.
+3. A user-owned Cloudflare relay reached through an outbound local connection.
+4. A first-class CLI and headless daemon.
+5. A local Tauri 2 dashboard with system tray.
+6. Firefox integration with the user's real browser session.
+7. An Arch Linux + SwayFX + Wayland first implementation target.
 
-MCPNexus is designed to bridge this gap:
+Quality goals:
 
-- Execute actions locally.
-- Use MCP as the client-facing tool protocol.
-- Use a user-owned Cloudflare deployment as the remote connectivity layer.
-- Keep the local runtime and cloud agent independent from specific AI vendors.
-
-## 3. Product goals
-
-### Primary goals
-
-1. Provide one local runtime for computer, browser, file, terminal, process, and system tools.
-2. Expose those tools through a standard MCP interface.
-3. Reach the runtime through an outbound connection from the user's machine.
-4. Support a CLI and headless daemon from the beginning of implementation.
-5. Provide a Tauri dashboard with system tray integration without creating a second execution engine.
-6. Start with Arch Linux, SwayFX, Wayland, and Firefox.
-
-### Quality goals
-
-- Lightweight resource usage.
-- Clear separation between presentation, transport, tool definitions, and platform engines.
-- Observable state through logs, status commands, and dashboard sections.
+- Lightweight resource usage suitable for modest hardware.
+- Clear separation between presentation, transport, tool definitions and platform engines.
+- One source of truth for runtime state and tool schemas.
+- Observable state through logs, status commands and dashboard sections.
 - Honest capability reporting when a platform feature is unavailable.
-- A simple setup and deployment flow.
+- A repeatable setup, deployment and update flow.
 
-## 4. What MCPNexus is not
+## 3. Product interfaces
 
-MCPNexus is not:
+All interfaces use the same Rust Core:
 
-- An AI assistant, model, agent planner, or prompt orchestration framework.
-- A browser replacement or a headless-only browser automation product.
-- A hosted remote desktop service.
-- A central MHDLabs cloud service.
-- A general-purpose multi-tenant relay platform.
-- A promise of universal Wayland, Linux, or cross-platform input support.
-- A security-policy framework for enterprise fleet management.
+- **MCP endpoint:** remote tool discovery and invocation by compatible cloud AI clients.
+- **CLI:** setup, lifecycle, status, logs, configuration, tools, relay and MCP management.
+- **Optional TUI:** terminal-based interactive status and log browsing, without becoming a required dependency.
+- **Tauri dashboard:** local graphical management, system tray and settings.
 
-## 5. Main user workflow
+The CLI and dashboard must not contain separate implementations of tool execution or application state.
 
-1. The user installs or runs MCPNexus on their own computer.
-2. The user configures their Cloudflare account connection.
-3. MCPNexus provisions the user's Worker and Durable Object relay resources.
-4. The local runtime starts and establishes an outbound WebSocket connection to the relay.
-5. The user configures a compatible cloud MCP client with the MCP endpoint.
-6. The cloud agent discovers the available tools and invokes them as needed.
-7. MCPNexus executes a tool through a local engine and returns its result.
-8. The user manages the service, tools, connections, and logs from the dashboard or CLI.
+## 4. Local capability engines
 
-The exact onboarding and client-configuration UX remains an implementation task.
+- **Desktop:** Sway IPC, window operations, screen capture, pointer and keyboard input where supported.
+- **Accessibility:** AT-SPI2 tree inspection and semantic interaction where applications expose usable accessibility interfaces.
+- **Firefox:** WebExtension and Native Messaging host connected to the real user browser session.
+- **Filesystem:** listing, reading, writing, searching and deleting files.
+- **Terminal:** one-shot command execution and managed interactive sessions.
+- **Processes:** process inspection and lifecycle operations.
+- **System:** host information, resource metrics, service inspection and supported service actions.
 
-## 6. Initial users and environments
+Platform-dependent features must be detected at runtime. Unsupported Wayland protocols, portals or application accessibility features must produce clear unavailable states rather than false success.
 
-The first target is a technically comfortable Linux user who wants an AI service running remotely to interact with their own desktop and system.
+## 5. Cloud connectivity
 
-Initial platform target:
+Each user provisions a Worker and Durable Object in their own Cloudflare account. The Worker exposes the MCP Streamable HTTP endpoint. The Durable Object coordinates relay state and the local bridge connection. The local daemon initiates an outbound WebSocket connection.
+
+This avoids inbound port forwarding, a public local listener and a central MHDLabs VPS. Cloudflare is an intermediary and MCP traffic passes through its infrastructure.
+
+## 6. Main user workflow
+
+1. Install or run MCPNexus on the local Arch Linux system.
+2. Configure the user's Cloudflare account for relay provisioning.
+3. Provision and deploy the Worker and Durable Object.
+4. Start the local daemon and establish its outbound WebSocket connection.
+5. Configure a compatible cloud MCP client with the endpoint.
+6. Let the client discover the tools available on the local runtime.
+7. The cloud agent invokes tools; the Core dispatches them to local engines.
+8. The user manages the same runtime through the CLI or Tauri dashboard.
+
+The exact onboarding and client-configuration UX is an implementation task.
+
+## 7. Initial platform
 
 - Distribution: Arch Linux.
 - Desktop/compositor: SwayFX on Wayland.
 - Browser: Firefox.
-- Local runtime: Rust.
+- Local runtime: Rust and Tokio.
 - Desktop management UI: Tauri 2.
-- CLI: Clap-based command interface.
-- Optional terminal UI: Ratatui, only if it provides clear value without bloating the base CLI.
+- CLI: Clap-based.
+- Optional TUI: Ratatui if it provides value without bloating the base CLI.
 
-Other distributions, compositors, browsers, and operating systems may be considered after the initial workflow is stable.
+Other distributions, compositors, browsers and operating systems are outside the initial platform commitment and may be considered after the first release.
 
-## 7. MVP scope
+## 8. Scope boundaries
 
-The MVP should prove one complete path:
+MCPNexus is not:
 
-**Cloud MCP client → user-owned relay → local runtime → real local tool → response to the client.**
+- An AI assistant, model, agent planner or prompt orchestration framework.
+- A browser replacement or a headless-only browser automation product.
+- A hosted remote desktop service.
+- A central MHDLabs cloud service.
+- A general-purpose multi-tenant relay platform.
+- A promise of universal Wayland, Linux or cross-platform input support.
+- An enterprise fleet policy and compliance framework.
 
-The minimum useful vertical slice includes:
+Post-MVP work includes broad cross-platform support, additional browsers, multi-computer/multi-user hosting, advanced policy and approval workflows, long-running job orchestration, and comprehensive security hardening.
 
-- A running local core daemon.
-- Basic CLI lifecycle and status commands.
-- A shared tool registry and stable tool schemas.
-- A small but useful set of local tools.
-- Cloudflare Worker and Durable Object provisioning.
-- A persistent outbound bridge connection.
-- An MCP Streamable HTTP endpoint.
-- Request/response correlation and understandable error handling.
-- End-to-end verification with a real MCP client.
+## 9. MVP completion criteria
 
-The full product roadmap expands this foundation to desktop control, Firefox, system tools, and the Tauri dashboard.
+The MVP is complete only when:
 
-## 8. Deferred scope
+- The local daemon and CLI work without a graphical session.
+- The documented local engines perform real operations on the target platform.
+- Firefox integration operates on the user's actual browser session.
+- The user can provision and use their own Cloudflare relay.
+- A compatible cloud MCP client can discover and invoke local tools through the relay.
+- Concurrent requests, disconnects, timeouts and unavailable engines return useful results or errors.
+- The Tauri dashboard and tray manage the same daemon and state as the CLI.
+- Arch-focused installation, setup, upgrade and removal are documented.
+- Relevant tests and platform limitations are reported accurately.
 
-The following are intentionally deferred beyond the initial MVP unless a concrete implementation dependency makes one necessary:
-
-- Broad support for multiple operating systems and desktop environments.
-- Browser integrations beyond Firefox.
-- Multiple local computers attached to one relay.
-- Multi-user hosting and organization management.
-- Complex role-based permission systems.
-- Advanced audit, policy, and approval workflows.
-- Sophisticated security hardening and compliance features.
-- A local AI model or agent runtime.
-- A public hosted relay operated by MHDLabs.
-
-## 9. Success criteria
-
-The project should not be considered MVP-complete merely because the UI opens or the Worker deploys. The MVP is complete when a compatible cloud MCP client can discover and invoke a documented local tool through the user's relay, receive the real result, and observe a useful error when the local bridge or target capability is unavailable.
-
-Additional acceptance criteria are defined phase by phase in the [roadmap](ROADMAP.md).
+See the [Implementation Plan](IMPLEMENTATION-PLAN.md) and [Roadmap](ROADMAP.md) for phase details and acceptance criteria.
