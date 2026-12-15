@@ -92,6 +92,23 @@ pub async fn capabilities() -> Result<Value, String> {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from("/tmp/.ydotool_socket"));
     let pointer_socket_available = ydotool_socket.exists();
+    let ydotool_wheel_available = if ydotool_available {
+        Command::new("ydotool")
+            .args(["mousemove", "--help"])
+            .output()
+            .await
+            .map(|output| {
+                let help = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                help.contains("--wheel")
+            })
+            .unwrap_or(false)
+    } else {
+        false
+    };
 
     Ok(json!({
         "compositor": if sway_available { "sway-compatible" } else { "unavailable" },
@@ -102,10 +119,12 @@ pub async fn capabilities() -> Result<Value, String> {
         "screenshot": wayland_available && grim_available,
         "keyboard_input": wayland_available && wtype_available,
         "pointer_input": wayland_available && ydotool_available && pointer_socket_available,
+        "scroll_input": wayland_available && ydotool_wheel_available && pointer_socket_available,
         "helpers": {
             "grim": grim_available,
             "wtype": wtype_available,
             "ydotool": ydotool_available,
+            "ydotool_wheel": ydotool_wheel_available,
             "ydotool_socket": pointer_socket_available
         },
         "wayland_display": wayland_available,
@@ -205,6 +224,8 @@ pub async fn pointer_move(args: &Value) -> Result<Value, String> {
         .get("y")
         .and_then(Value::as_i64)
         .ok_or_else(|| "missing integer argument: y".to_owned())?;
+    let x = i32::try_from(x).map_err(|_| "x is outside the supported coordinate range".to_owned())?;
+    let y = i32::try_from(y).map_err(|_| "y is outside the supported coordinate range".to_owned())?;
     let x_arg = x.to_string();
     let y_arg = y.to_string();
     helper(
@@ -215,14 +236,18 @@ pub async fn pointer_move(args: &Value) -> Result<Value, String> {
     Ok(json!({"x":x,"y":y,"moved":true}))
 }
 
+fn click_code(button: &str) -> Result<&'static str, String> {
+    match button {
+        "left" => Ok("0xC0"),
+        "right" => Ok("0xC1"),
+        "middle" => Ok("0xC2"),
+        _ => Err("button must be left, right, or middle".into()),
+    }
+}
+
 pub async fn click(args: &Value) -> Result<Value, String> {
     let button = args.get("button").and_then(Value::as_str).unwrap_or("left");
-    let code = match button {
-        "left" => "0x110",
-        "right" => "0x111",
-        "middle" => "0x112",
-        _ => return Err("button must be left, right, or middle".into()),
-    };
+    let code = click_code(button)?;
     let count = args
         .get("count")
         .and_then(Value::as_u64)
@@ -235,6 +260,31 @@ pub async fn click(args: &Value) -> Result<Value, String> {
         }
     }
     Ok(json!({"button":button,"count":count,"clicked":true}))
+}
+
+pub async fn scroll(args: &Value) -> Result<Value, String> {
+    let vertical = args
+        .get("vertical")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| "missing integer argument: vertical".to_owned())?;
+    let horizontal = args
+        .get("horizontal")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let horizontal = i32::try_from(horizontal)
+        .map_err(|_| "horizontal scroll is outside the supported range".to_owned())?
+        .clamp(-1000, 1000)
+        .to_string();
+    let vertical = i32::try_from(vertical)
+        .map_err(|_| "vertical scroll is outside the supported range".to_owned())?
+        .clamp(-1000, 1000)
+        .to_string();
+    helper(
+        "ydotool",
+        &["mousemove", "--wheel", "--", &horizontal, &vertical],
+    )
+    .await?;
+    Ok(json!({"horizontal":horizontal,"vertical":vertical,"scrolled":true}))
 }
 
 pub async fn type_text(args: &Value) -> Result<Value, String> {
