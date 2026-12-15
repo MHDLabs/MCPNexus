@@ -64,8 +64,7 @@ pub async fn handle(
         ));
     }
     if modern
-        && let Some(client_info) =
-            params.pointer("/_meta/io.modelcontextprotocol~1clientInfo")
+        && let Some(client_info) = params.pointer("/_meta/io.modelcontextprotocol~1clientInfo")
         && (!client_info["name"].is_string() || !client_info["version"].is_string())
     {
         return Some(rpc_error(
