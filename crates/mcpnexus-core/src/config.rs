@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn config_display_masks_relay_secret() {
+    fn config_display_masks_both_cloudflare_secrets() {
         let mut config = AppConfig::default();
         config.cloudflare.auth_token = Some("private-relay-token".into());
         let shown = config.masked_toml().unwrap();

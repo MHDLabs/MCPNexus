@@ -11,7 +11,7 @@ MCPNexus runs tools with the permissions of the logged-in local user. A cloud MC
 - The Worker requires separate Bearer credentials: `MCPNEXUS_CLIENT_TOKEN` for `/mcp` and `MCPNEXUS_RELAY_TOKEN` for `/connect`. The daemon-only relay credential cannot be used to call tools, and the MCP client credential cannot replace the daemon connection.
 - Both credentials are generated locally by the CLI and uploaded as separate Wrangler Worker secrets.
 - The local config file is restricted to mode `0600`; app config/data/log/runtime directories are restricted to `0700` on Unix.
-- `mhd-mcp config show` masks the stored relay token.
+- `mhd-mcp config show` masks both stored credentials. `mhd-mcp cloudflare client-token` reveals only the remote MCP client credential when the local user explicitly requests it.
 - The local relay bridge initiates an outbound TLS WebSocket connection for HTTPS Worker endpoints.
 - The Worker caps in-flight dispatches at 64; the local bridge caps tool execution concurrency at 32.
 - Pending requests are resolved on relay disconnect and have a bounded timeout.
