@@ -399,13 +399,13 @@ mod tests {
         let registry = ToolRegistry::new(&[]);
         let terminals = TerminalManager::default();
         let firefox = crate::firefox::FirefoxManager::default();
-        let meta = {
+        let meta = json!({
             "io.modelcontextprotocol/protocolVersion":MODERN_PROTOCOL_VERSION,
             "io.modelcontextprotocol/clientCapabilities":{}
-        };
+        });
         let list = handle(json!({
             "jsonrpc":"2.0","id":2,"method":"tools/list",
-            "params":{"_meta":meta}
+            "params":{"_meta":meta.clone()}
         }), &registry, &terminals, &firefox).await.unwrap();
         assert_eq!(list["result"]["resultType"], "complete");
         assert_eq!(list["result"]["cacheScope"], "private");
