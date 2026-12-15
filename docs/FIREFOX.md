@@ -4,7 +4,7 @@
 
 - Firefox WebExtension sources: `firefox-extension/`
 - Native Messaging host manifest: `packaging/firefox/dev.mhdlabs.mcpnexus.json`
-- Native host command: `mhd-mcp native-host`
+- Packaged Native Messaging launcher: `/usr/bin/mcpnexus-firefox-host` (executes `mhd-mcp native-host`)
 - Local bridge socket: private user runtime path `firefox.sock`
 - Daemon engine: `crates/mcpnexus-core/src/firefox.rs`
 
@@ -12,7 +12,7 @@ The extension connects to the native host. The host forwards length-prefixed Fir
 
 ## Install on Arch Linux
 
-Install the MCPNexus package and Firefox. The package places the Native Messaging manifest at:
+Install the MCPNexus package and Firefox. The package installs the Native Messaging launcher at `/usr/bin/mcpnexus-firefox-host` and places the Native Messaging manifest at:
 
 ```text
 /usr/lib/mozilla/native-messaging-hosts/dev.mhdlabs.mcpnexus.json
