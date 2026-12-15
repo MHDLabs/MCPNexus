@@ -33,25 +33,23 @@ Network interruptions are expected. The local bridge must reconnect and report s
 
 ## 4. Provisioning flow
 
-The planned first-run workflow is:
+The implemented first-run workflow is CLI-assisted and uses the user's own Wrangler authentication:
 
-1. The user opens the Cloudflare section in the local dashboard or runs the CLI setup flow.
-2. The user supplies the Cloudflare account information and API token needed for provisioning.
-3. The local management component uses the token to create or update the required Worker and Durable Object resources.
-4. The deployment process publishes the Worker endpoint and records the relay configuration locally.
-5. The local daemon starts the bridge connection.
-6. The dashboard and CLI show the deployed endpoint and current connection state.
-7. The user configures a compatible MCP client to use the endpoint.
+1. Run `mhd-mcp cloudflare setup`. It copies the Worker template and lockfile into the private MCPNexus data directory, asks for the Worker HTTPS URL and generates a random relay credential if one is not configured.
+2. Authenticate Wrangler with the user's Cloudflare account outside MCPNexus.
+3. Run `mhd-mcp cloudflare deploy`. The CLI installs the Worker dependencies, deploys the Worker and writes the local relay credential to the Worker secret `MCPNEXUS_AUTH_TOKEN`.
+4. Start the daemon. It initiates the outbound authenticated WebSocket connection.
+5. Configure the external MCP client with the Worker endpoint and the same bearer credential.
 
-The token is a local deployment input. It is not an MCP tool argument and is not part of the cloud AI client's tool surface. Detailed token storage and advanced hardening are deferred; the MVP still needs the basic functional separation between local provisioning and remote tool execution.
+MCPNexus does not create Cloudflare accounts or request a Cloudflare API token through the dashboard. The credential is a local deployment secret and an access credential for the remote MCP endpoint; it is not an MCP tool argument. The local configuration masks it in `config show` and stores it in the private user configuration directory.
 
 ## 5. MCP endpoint
 
-The intended client-facing transport is MCP Streamable HTTP on a Worker route, commonly documented as the user's MCP endpoint.
+The client-facing endpoint is `POST /mcp`. The Worker supports MCP 2026-07-28 request metadata headers (`MCP-Protocol-Version`, `Mcp-Method` and, for named methods, `Mcp-Name`) including the Base64 sentinel encoding for unsafe names. It also retains the legacy 2025-11-25 initialize flow.
 
-The implementation must verify compatibility against the MCP protocol version and client behavior supported at the time of development. It must handle initialization, tool discovery, tool calls, request identifiers, protocol errors, and the session behavior required by compatible clients.
+The Worker requires bearer authentication, same-origin validation when an Origin header is present, `Content-Type: application/json`, both `application/json` and `text/event-stream` in Accept, and a request body no larger than 2 MiB. It accepts POST only; GET and DELETE return 405. A successful request receives a single JSON response, not an SSE response stream. Notifications without an RPC ID return 202 after dispatch.
 
-Do not assume every MCP client implements transport behavior identically. Maintain a small compatibility test matrix.
+The Worker and Rust MCP dispatcher cover initialize/discovery, tool listing/calls, JSON-RPC errors and request correlation. The Cloudflare Worker test suite validates auth, method/content type, Origin, body limits, legacy and modern protocol headers, Base64 names and notification handling. External MCP-client interoperability against a deployed Worker still requires a real account-level integration test.
 
 ## 6. Durable Object responsibilities
 
@@ -115,33 +113,23 @@ Advanced transport protections, secret lifecycle controls, and security hardenin
 
 ## 11. Deployment lifecycle
 
-The dashboard and CLI should eventually support:
-
-- Connect or update Cloudflare account configuration.
-- Provision the Worker and Durable Object resources.
-- Deploy or redeploy the Worker.
-- Display the endpoint.
-- Inspect deployment and relay status.
-- Refresh available usage metrics.
-- Disconnect or remove the deployment through an explicit management action.
-
-Resource deletion and account cleanup behavior must be documented before those operations are exposed.
+The CLI currently supports setup, deploy and status. Setup prepares the template and local endpoint/credential configuration; deploy uses the user's authenticated Wrangler session; status checks the public Worker health endpoint. The dashboard exposes configuration, deploy and health state. It does not provision Cloudflare accounts, manage API tokens, delete Cloudflare resources or report billing/usage analytics. Resource deletion and account cleanup are intentionally not exposed.
 
 
 ## 12. Current Streamable HTTP implementation note
 
 The protocol reference used during this planning pass is the MCP specification revision dated 2026-07-28. That revision changes the transport shape compared with the earlier 2025 revisions: the MCP endpoint uses POST requests, request/notification messages are sent as individual POSTs, and any SSE response stream is scoped to the corresponding request. The former standalone GET event stream and protocol-level session lifecycle are not part of this revision.
 
-The Worker implementation must follow the exact revision selected and pinned when the MCP milestone begins. Do not copy examples written for an older revision without checking their transport behavior. See [Technical References](REFERENCES.md).
+The Worker is pinned to modern revision `2026-07-28` and a legacy compatibility path for `2025-11-25`. The modern path validates the required routing headers against the JSON-RPC body, as specified by the [2026-07-28 Streamable HTTP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx). See [Technical References](REFERENCES.md).
 
 Cloudflare Durable Object WebSocket Hibernation is relevant when the Durable Object accepts the local bridge connection as a WebSocket server. The local computer remains the connection initiator; the Durable Object must not be designed as the side that opens an outbound socket to the local computer.
 
 
 ## Operational health fields
 
-The public `/health` endpoint reports whether a local daemon WebSocket is online, the connection timestamp when available, and the number of currently pending MCP requests. It does not identify individual HTTP clients: the configured Streamable HTTP mode is stateless. The CLI's `mcp clients` command reports this distinction rather than fabricating client identities.
+The public `/health` endpoint reports whether a local daemon WebSocket is online, the connection timestamp when available, and the number of currently pending MCP requests. It is intentionally unauthenticated and does not return the bearer credential or user data. It does not identify individual HTTP clients: the configured Streamable HTTP mode is stateless. The CLI's `mcp clients` command reports this distinction rather than fabricating client identities.
 
 
 ## Backpressure and disconnect behavior
 
-The Durable Object rejects new dispatches with HTTP 429 when 64 requests are already in flight. The local Rust relay dispatches at most 32 tool calls concurrently and returns a structured overload error for additional calls. When the local WebSocket closes or errors, pending HTTP requests are resolved immediately instead of waiting for their individual timeout. These limits are implementation safeguards, not throughput guarantees.
+The Durable Object rejects new dispatches with HTTP 429 when 64 requests are already in flight and expires a request after 60 seconds. The local Rust relay dispatches at most 32 tool calls concurrently and returns a structured overload error for additional calls. When the local WebSocket closes or errors, pending HTTP requests are resolved immediately instead of waiting for their individual timeout. The Worker also rejects bodies larger than 2 MiB. These limits are implementation safeguards, not throughput guarantees.
