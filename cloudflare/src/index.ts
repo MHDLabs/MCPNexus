@@ -77,12 +77,11 @@ export default {
       if (protocolHeader !== MODERN_VERSION || methodHeader !== payload.method) {
         return jsonError(payload.id ?? null, -32020, "MCP request metadata headers do not match the JSON-RPC request", 400);
       }
-      const expectedName = payload.method === "tools/call" || payload.method === "prompts/get"
-        ? payload.params?.name
-        : payload.method === "resources/read"
+      const requiresName = ["tools/call", "resources/read", "prompts/get"].includes(payload.method);
+      if (requiresName) {
+        const expectedName = payload.method === "resources/read"
           ? payload.params?.uri
-          : undefined;
-      if (expectedName !== undefined) {
+          : payload.params?.name;
         const nameHeader = request.headers.get("Mcp-Name");
         const decodedName = nameHeader === null ? null : decodeMcpHeaderValue(nameHeader);
         if (typeof expectedName !== "string" || decodedName !== expectedName) {
@@ -297,7 +296,10 @@ async function readRequestBody(request: Request, maxBytes: number): Promise<stri
 }
 
 function decodeMcpHeaderValue(value: string): string | null {
-  if (!value.startsWith("=?base64?")) return value;
+  if (!value.startsWith("=?base64?")) {
+    if (value !== value.trim() || /[^\x20-\x7E]/.test(value)) return null;
+    return value;
+  }
   if (!value.endsWith("?=")) return null;
   try {
     const encoded = value.slice(9, -2);
