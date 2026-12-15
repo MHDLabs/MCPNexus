@@ -10,7 +10,7 @@ MCPNexus connects cloud-based AI agents to a user's real computer. AI reasoning 
 
 **Scope approved — implementation in progress.**
 
-The shared Rust Core, daemon/IPC, Tool Registry, CLI, initial Linux engines, Sway integration, Cloudflare Worker/relay bridge, MCP JSON-RPC dispatcher and first Tauri 2 dashboard are implemented. The dashboard shares the daemon's IPC and registry, includes a system tray, and supports tool management, Cloudflare setup/deploy/status, logs and configuration views. GitHub Actions checks Rust formatting/tests/Clippy, Worker type safety and Worker request tests; the Arch Linux job runs the full workspace tests/Clippy, builds release binaries and uploads artifacts. The actual SwayFX desktop/tray session and a deployed end-to-end Cloudflare/MCP client workflow are not yet verified. AT-SPI, Firefox Native Messaging, scrolling and production authorization policies remain unfinished.
+The shared Rust Core, daemon/IPC, Tool Registry, CLI, initial Linux engines, Sway integration, Cloudflare Worker/relay bridge, MCP JSON-RPC dispatcher and first Tauri 2 dashboard are implemented. The dashboard shares the daemon's IPC and registry, includes a system tray, and supports tool management, Cloudflare setup/deploy/status, logs and configuration views. GitHub Actions checks Rust formatting/tests/Clippy, Worker type safety and Worker request tests; the Arch Linux job runs the full workspace tests/Clippy, builds release binaries and uploads artifacts. The Firefox WebExtension/Native Messaging bridge and ydotool scrolling path are now implemented and covered by protocol/unit and JavaScript syntax checks. The actual SwayFX desktop/tray session, a real Firefox session, and a deployed end-to-end Cloudflare/MCP client workflow are not yet verified. AT-SPI and production authorization policies remain unfinished.
 
 ## Product direction
 
@@ -79,6 +79,7 @@ The full approved scope and delivery criteria are in [Implementation Plan](docs/
 - [Roadmap](docs/ROADMAP.md)
 - [CLI](docs/CLI.md)
 - [Dashboard](docs/DASHBOARD.md)
+- [Firefox Integration](docs/FIREFOX.md)
 - [Platform](docs/PLATFORM.md)
 - [Development](docs/DEVELOPMENT.md)
 - [Arch Packaging](docs/ARCH-PACKAGING.md)
