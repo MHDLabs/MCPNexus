@@ -2,31 +2,35 @@
 
 This Worker and Durable Object are deployed into **your own Cloudflare account**. MHDLabs does not host a shared relay, account, or VPS.
 
-## Deploy
+## Deploy through MCPNexus
 
-1. Install Node.js and npm.
+1. Run `mhd-mcp cloudflare setup`. It copies the Worker template, asks for the Worker HTTPS base URL and generates two independent credentials.
 2. Authenticate Wrangler with your Cloudflare account: `npx wrangler login`.
-3. From this directory, install the development dependencies: `npm install`.
-4. Generate a long random relay token and store it as a Worker secret:
+3. Run `mhd-mcp cloudflare deploy`. The CLI installs the pinned Worker dependencies, deploys the Worker and uploads both secrets:
+   - `MCPNEXUS_RELAY_TOKEN`: daemon-only credential for the outbound WebSocket.
+   - `MCPNEXUS_CLIENT_TOKEN`: credential for remote MCP clients.
+4. Run `mhd-mcp cloudflare client-token` to explicitly print the client credential for MCP client configuration.
+5. Start the local daemon and configure the remote client with the Worker `/mcp` endpoint and the client credential.
 
-   `npx wrangler secret put MCPNEXUS_RELAY_TOKEN and MCPNEXUS_CLIENT_TOKEN`
-
-5. Deploy your Worker and Durable Object:
-
-   `npm run deploy`
-
-Wrangler prints your Worker URL. The MCP endpoint is `https://<worker>.workers.dev/mcp`; the local daemon connects outbound to `wss://<worker>.workers.dev/connect`.
+**Never give `MCPNEXUS_RELAY_TOKEN` to a remote MCP client.** The two credentials protect separate trust boundaries.
 
 ## Endpoints
 
-- `POST /mcp`: MCP Streamable HTTP request/response endpoint.
-- `GET /health`: relay and local-daemon online state.
-- `GET /connect` (WebSocket upgrade): authenticated persistent local-daemon connection.
+- `POST /mcp`: MCP Streamable HTTP request/response endpoint; requires the client credential.
+- `GET /health`: operational relay and local-daemon state; intentionally public and contains no credentials or user data.
+- `GET /connect` (WebSocket upgrade): authenticated persistent local-daemon connection; requires the relay credential.
 
-The Worker validates modern MCP routing headers and forwards JSON-RPC payloads to the Durable Object. The Durable Object correlates concurrent requests, enforces a 60-second timeout, and returns an explicit offline error when no daemon socket is connected.
+The Worker validates modern MCP routing headers and forwards JSON-RPC payloads to the Durable Object. The Durable Object correlates concurrent requests, enforces a 60-second timeout and returns an explicit offline error when no daemon socket is connected.
 
-## Local daemon configuration
+## Manual secret management
 
-Set the same relay token in MCPNexus configuration and the Worker secret. Configure the Worker base URL (without `/mcp`) as the relay endpoint. The daemon opens an outbound WebSocket; no inbound port forwarding is required.
+If operating Wrangler manually, upload each secret separately:
 
-This template is an MVP relay implementation. Production deployment, account-specific Wrangler behavior, WebSocket reconnect behavior and real cloud-client interoperability must be verified in the user's Cloudflare account before claiming the relay fully operational.
+```sh
+npx wrangler secret put MCPNEXUS_RELAY_TOKEN
+npx wrangler secret put MCPNEXUS_CLIENT_TOKEN
+```
+
+Do not paste either value into source control, logs or issue reports. The local configuration file is private and `mhd-mcp config show` masks both values.
+
+This template is an MVP relay implementation. A deployed external MCP-client interoperability test and real target-session validation remain release-gate requirements.

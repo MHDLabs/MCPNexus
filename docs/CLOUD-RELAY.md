@@ -35,13 +35,13 @@ Network interruptions are expected. The local bridge must reconnect and report s
 
 The implemented first-run workflow is CLI-assisted and uses the user's own Wrangler authentication:
 
-1. Run `mhd-mcp cloudflare setup`. It copies the Worker template and lockfile into the private MCPNexus data directory, asks for the Worker HTTPS URL and generates a random relay credential if one is not configured.
+1. Run `mhd-mcp cloudflare setup`. It copies the Worker template and lockfile into the private MCPNexus data directory, asks for the Worker HTTPS URL and generates separate daemon-relay and MCP-client credentials if they are not configured.
 2. Authenticate Wrangler with the user's Cloudflare account outside MCPNexus.
-3. Run `mhd-mcp cloudflare deploy`. The CLI installs the Worker dependencies, deploys the Worker and writes the local relay credential plus a separate MCP client credential to the Worker secret `MCPNEXUS_RELAY_TOKEN and MCPNEXUS_CLIENT_TOKEN`.
+3. Run `mhd-mcp cloudflare deploy`. The CLI installs the Worker dependencies, deploys the Worker and uploads `MCPNEXUS_RELAY_TOKEN` and `MCPNEXUS_CLIENT_TOKEN` as two separate Worker secrets.
 4. Start the daemon. It initiates the outbound authenticated WebSocket connection.
 5. Configure the external MCP client with the Worker endpoint and the MCP client credential (never the daemon relay credential).
 
-MCPNexus does not create Cloudflare accounts or request a Cloudflare API token through the dashboard. Two independent credentials are used: `MCPNEXUS_RELAY_TOKEN` authenticates only the local daemon's outbound WebSocket, while `MCPNEXUS_CLIENT_TOKEN` authenticates remote MCP clients. Never give the relay token to an MCP client. Neither is an MCP tool argument. The local configuration masks it in `config show` and stores it in the private user configuration directory.
+MCPNexus does not create Cloudflare accounts or request a Cloudflare API token through the dashboard. Two independent credentials are used: `MCPNEXUS_RELAY_TOKEN` authenticates only the local daemon's outbound WebSocket, while `MCPNEXUS_CLIENT_TOKEN` authenticates remote MCP clients. Never give the relay token to an MCP client. Neither is an MCP tool argument. The local configuration masks both in `config show` and stores it in the private user configuration directory.
 
 ## 5. MCP endpoint
 

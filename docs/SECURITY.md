@@ -35,7 +35,7 @@ Filesystem tools accept local paths, and terminal tools execute programs as the 
 
 ## Credential handling
 
-Never commit Cloudflare API tokens, Worker secrets, local config files or private keys. Use Wrangler's secret store for `MCPNEXUS_AUTH_TOKEN`. Rotate the secret in Cloudflare and update the local configuration together if it is suspected to be compromised. Keep backups of configuration encrypted and access-controlled.
+Never commit Cloudflare API tokens, Worker secrets, local config files or private keys. Use Wrangler's secret store for `MCPNEXUS_RELAY_TOKEN` and `MCPNEXUS_CLIENT_TOKEN`. Rotate both independently in Cloudflare and update the corresponding local configuration values if either is suspected to be compromised. Keep backups of configuration encrypted and access-controlled.
 
 ## Release gate
 
