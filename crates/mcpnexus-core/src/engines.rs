@@ -4,6 +4,7 @@ use tokio::process::Command;
 
 const MAX_TEXT_BYTES: u64 = 1_048_576;
 const MAX_SEARCH_ENTRIES: usize = 5_000;
+const MAX_COMMAND_OUTPUT_BYTES: usize = 1_048_576;
 
 pub async fn execute(name: &str, args: Value) -> Result<Value, String> {
     match name {
@@ -173,12 +174,19 @@ async fn execute_command(args: &Value) -> Result<Value, String> {
     let output = tokio::time::timeout(Duration::from_millis(timeout_ms), command.output()).await
         .map_err(|_| format!("command timed out after {timeout_ms} ms"))?
         .map_err(|e| format!("could not execute {program}: {e}"))?;
+    let stdout_truncated = output.stdout.len() > MAX_COMMAND_OUTPUT_BYTES;
+    let stderr_truncated = output.stderr.len() > MAX_COMMAND_OUTPUT_BYTES;
+    let stdout = String::from_utf8_lossy(&output.stdout[..output.stdout.len().min(MAX_COMMAND_OUTPUT_BYTES)]);
+    let stderr = String::from_utf8_lossy(&output.stderr[..output.stderr.len().min(MAX_COMMAND_OUTPUT_BYTES)]);
     Ok(json!({
         "command":program,
         "exit_code":output.status.code(),
         "success":output.status.success(),
-        "stdout":String::from_utf8_lossy(&output.stdout),
-        "stderr":String::from_utf8_lossy(&output.stderr),
+        "stdout":stdout,
+        "stderr":stderr,
+        "stdout_truncated":stdout_truncated,
+        "stderr_truncated":stderr_truncated,
+        "max_output_bytes_per_stream":MAX_COMMAND_OUTPUT_BYTES,
         "duration_ms":started.elapsed().as_millis(),
     }))
 }
@@ -197,7 +205,8 @@ fn process_list() -> Result<Value, String> {
 
 fn process_info(args: &Value) -> Result<Value, String> {
     let pid = args.get("pid").and_then(Value::as_u64).ok_or_else(|| "missing numeric argument: pid".to_owned())?;
-    read_process(pid as u32)
+    let pid = u32::try_from(pid).map_err(|_| "PID is out of range".to_owned())?;
+    read_process(pid)
 }
 
 fn read_process(pid: u32) -> Result<Value, String> {
