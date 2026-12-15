@@ -23,7 +23,9 @@ Exit criteria: product scope, architecture, decisions and implementation sequenc
 
 ## Milestone 1 — Rust workspace, Core and daemon foundation
 
-**Status: Planned**
+**Status: In progress — initial source committed; build/test verification pending.**
+
+Implemented in source: workspace and crate boundaries, shared configuration, JSON structured logging, daemon/socket lifecycle foundation, JSON-lines local IPC, initial Tool Registry and capability states. The target development device is currently offline, so no compilation or runtime test is claimed.
 
 - Establish a lightweight Rust workspace and crate/module boundaries.
 - Define shared configuration, state, errors and structured logging.
