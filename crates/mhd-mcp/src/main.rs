@@ -93,8 +93,14 @@ async fn start(paths: &AppPaths) -> Result<()> {
 async fn stop(paths: &AppPaths) -> Result<()> {
     let response = request(&paths.socket_file, IpcAction::Shutdown).await?;
     ensure_ok(response)?;
-    println!("Shutdown requested.");
-    Ok(())
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        if request(&paths.socket_file, IpcAction::Status).await.is_err() {
+            println!("MCPNexus daemon stopped.");
+            return Ok(());
+        }
+    }
+    bail!("daemon did not stop within 4 seconds")
 }
 
 async fn print_response(paths: &AppPaths, action: IpcAction) -> Result<()> {
