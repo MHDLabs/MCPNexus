@@ -28,8 +28,9 @@ The current MVP does not yet provide:
 - End-to-end encryption that hides MCP payloads from Cloudflare. Cloudflare terminates the public HTTPS/WebSocket connections and can process the relayed payloads.
 - A completed external MCP-client interoperability test against a deployed Worker.
 - A full security audit or penetration test.
+- Per-tool consent and authorization for Firefox tab/page access.
 
-Filesystem tools accept local paths, and terminal tools execute programs as the logged-in user. These are powerful capabilities by design, not isolated or sandboxed operations. Use only in a private environment with clients and credentials you trust until policy controls and the remaining hardening work are completed.
+Filesystem tools accept local paths, and terminal tools execute programs as the logged-in user. Firefox tools can inspect open tabs and page text, navigate, click elements and fill forms through the real user profile. The Native Messaging manifest restricts the host to the fixed extension ID and the daemon bridge uses a private user-local Unix socket, but a client holding the relay credential can still request these browser actions. These are powerful capabilities by design, not isolated or sandboxed operations. Use only in a private environment with clients and credentials you trust until policy controls and the remaining hardening work are completed.
 
 ## Credential handling
 
