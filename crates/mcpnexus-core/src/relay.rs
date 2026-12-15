@@ -46,6 +46,7 @@ pub async fn run_relay_loop(
             &token,
             registry.clone(),
             terminals.clone(),
+            firefox.clone(),
             state.clone(),
         )
         .await
@@ -80,6 +81,7 @@ async fn connect_and_serve(
     token: &str,
     registry: Arc<Mutex<ToolRegistry>>,
     terminals: TerminalManager,
+    firefox: crate::firefox::FirefoxManager,
     state: Arc<RwLock<String>>,
 ) -> Result<(), String> {
     let mut request = url
