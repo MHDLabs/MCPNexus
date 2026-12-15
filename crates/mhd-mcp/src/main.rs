@@ -333,13 +333,11 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
     let template = ensure_cloudflare_template(paths)?;
     let mut config = AppConfig::load(paths)?;
-    if config
-        .cloudflare
-        .auth_token
-        .as_deref()
-        .is_none_or(str::is_empty)
-    {
-        config.cloudflare.auth_token = Some(uuid::Uuid::new_v4().simple().to_string());
+    if config.cloudflare.relay_token.as_deref().is_none_or(str::is_empty) {
+        config.cloudflare.relay_token = Some(uuid::Uuid::new_v4().simple().to_string());
+    }
+    if config.cloudflare.client_token.as_deref().is_none_or(str::is_empty) {
+        config.cloudflare.client_token = Some(uuid::Uuid::new_v4().simple().to_string());
     }
 
     println!("Worker base URL (example: https://mcpnexus-relay.<account>.workers.dev).");
@@ -357,8 +355,8 @@ fn cloudflare_setup(paths: &AppPaths) -> Result<()> {
     }
     config.save(paths)?;
     println!("Cloudflare template: {}", template.display());
-    println!("Relay token generated and stored locally; config show masks it.");
-    println!("Run mhd-mcp cloudflare deploy to deploy the Worker and upload the token secret.");
+    println!("Independent relay and MCP client credentials generated and stored locally.");
+    println!("Run mhd-mcp cloudflare deploy to deploy the Worker and upload both credential secrets.");
     Ok(())
 }
 
@@ -390,14 +388,34 @@ async fn cloudflare_status(paths: &AppPaths) -> Result<()> {
     Ok(())
 }
 
+fn upload_worker_secret(template: &Path, name: &str, value: &str) -> Result<()> {
+    let mut child = Command::new("npx")
+        .args(["wrangler", "secret", "put", name])
+        .current_dir(template)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .context("could not start Wrangler secret upload")?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(value.as_bytes())?;
+        stdin.write_all(b"\n")?;
+    }
+    let status = child.wait()?;
+    if !status.success() {
+        bail!("Wrangler could not upload {name}");
+    }
+    Ok(())
+}
+
 async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
     paths.ensure()?;
     let template = ensure_cloudflare_template(paths)?;
     let config = AppConfig::load(paths)?;
-    let token = config
-        .cloudflare
-        .auth_token
-        .as_deref()
+    let relay_token = config.cloudflare.relay_token.as_deref()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before deployment"))?;
+    let client_token = config.cloudflare.client_token.as_deref()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| anyhow::anyhow!("run mhd-mcp cloudflare setup before deployment"))?;
 
@@ -421,24 +439,10 @@ async fn cloudflare_deploy(paths: &AppPaths) -> Result<()> {
         bail!("wrangler deploy failed with {deploy}");
     }
 
-    let mut secret = Command::new("npx")
-        .args(["wrangler", "secret", "put", "MCPNEXUS_AUTH_TOKEN"])
-        .current_dir(&template)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .context("could not start wrangler secret put")?;
-    if let Some(mut stdin) = secret.stdin.take() {
-        stdin.write_all(token.as_bytes())?;
-        stdin.write_all(b"\n")?;
-    }
-    let secret_status = secret.wait()?;
-    if !secret_status.success() {
-        bail!("wrangler could not upload MCPNEXUS_AUTH_TOKEN");
-    }
+    upload_worker_secret(&template, "MCPNEXUS_RELAY_TOKEN", relay_token)?;
+    upload_worker_secret(&template, "MCPNEXUS_CLIENT_TOKEN", client_token)?;
 
-    println!("Cloudflare Worker deployed and relay secret uploaded.");
+    println!("Cloudflare Worker deployed; separate daemon and MCP client secrets uploaded.");
     println!("Configure the Worker base URL with mhd-mcp config edit if it is not already set.");
     Ok(())
 }
