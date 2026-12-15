@@ -353,15 +353,27 @@ impl ToolRegistry {
             })
             .collect();
 
-        Self {
+        let mut registry = Self {
             tools,
-            security_mode: SecurityMode::Trusted,
+            security_mode: SecurityMode::Restricted,
+        };
+        for name in RESTRICTED_REMOTE_TOOLS {
+            registry.mark_unavailable(
+                name,
+                "remote control is restricted; explicitly run mhd-mcp security trust to allow this action",
+            );
         }
+        registry
     }
 
     pub async fn detect(disabled: &[String], security_mode: SecurityMode) -> Self {
         let mut registry = Self::new(&[]);
         registry.security_mode = security_mode;
+        if security_mode == SecurityMode::Trusted {
+            for name in RESTRICTED_REMOTE_TOOLS {
+                registry.mark_available(name);
+            }
+        }
         let capabilities = crate::sway::capabilities().await.unwrap_or(Value::Null);
 
         if !capabilities["window_management"].as_bool().unwrap_or(false) {
