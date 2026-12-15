@@ -161,7 +161,7 @@ Initial expectations:
 - Avoid reporting a tool as ready when its platform dependency is missing.
 - Keep daemon state authoritative; GUI state is a view, not a second source of truth.
 
-The Worker limits pending requests to 64 and the local relay limits concurrent dispatches to 32. The Worker request timeout is 60 seconds; the local daemon applies its configured execution timeout. These are conservative defaults, not measured target-machine performance guarantees.
+The Worker limits pending requests to 64 and the local relay limits concurrent dispatches to 32. The Worker request timeout is 60 seconds; the local daemon applies its configured execution timeout (default 30 seconds, clamped to 1–55 seconds) and the outbound WebSocket connection attempt times out after 15 seconds. These are conservative defaults, not measured target-machine performance guarantees.
 
 ## 7. Error model
 

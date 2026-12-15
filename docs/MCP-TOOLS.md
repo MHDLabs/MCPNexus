@@ -57,7 +57,7 @@ The kill operation rejects PID 1, the MCPNexus process and values outside the Li
 | `terminal_list` | List managed terminal sessions. |
 | `terminal_close` | Close and remove a managed session. |
 
-Terminal commands run as the local user. They are not sandboxed. Session output is bounded.
+Terminal commands run as the local user. They are not sandboxed. Session output is bounded to 1 MiB and no more than eight interactive sessions may be open at once.
 
 ## Desktop / Sway / Wayland
 
