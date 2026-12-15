@@ -80,13 +80,20 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Build release binaries
         run: cargo build --release --workspace --locked
+      - name: Build and validate the Arch package
+        run: |
+          sed -i "s/#tag=v\${pkgver}/#commit=\${GITHUB_SHA}/" packaging/arch/PKGBUILD
+          useradd --create-home builder
+          mkdir -p dist
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- env PKGDEST="$GITHUB_WORKSPACE/dist" makepkg --nodeps --noconfirm --cleanbuild
       - name: Prepare release artifacts
         run: |
           mkdir -p dist
           install -Dm755 target/release/mhd-mcp dist/mhd-mcp
           install -Dm755 target/release/mcpnexus-dashboard dist/mcpnexus-dashboard
           install -Dm644 packaging/arch/PKGBUILD dist/PKGBUILD
-          sha256sum dist/mhd-mcp dist/mcpnexus-dashboard > dist/SHA256SUMS
+          sha256sum dist/mhd-mcp dist/mcpnexus-dashboard dist/mcpnexus-*.pkg.tar.zst > dist/SHA256SUMS
       - name: Upload Arch release artifacts
         uses: actions/upload-artifact@v4
         with:
