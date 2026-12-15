@@ -10,7 +10,7 @@
 
 **محدودهٔ محصول تأیید شده؛ پیاده‌سازی در حال انجام است.**
 
-Workspace اولیهٔ Rust، هستهٔ مشترک، IPC محلی با Unix Socket، اسکلت Daemon، Tool Registry و CLI مبتنی بر Clap به مخزن اضافه شده‌اند. فرایند GitHub Actions در محیط Ubuntu بررسی فرمت، تست‌های Workspace و Clippy را با موفقیت گذرانده است. بااین‌حال اجرای واقعی روی Arch و SwayFX هنوز آزمایش نشده و Engineهای محلی، MCP، Cloudflare Relay، اتصال Firefox و داشبورد Tauri همچنان تکمیل نشده‌اند.
+Workspace و هستهٔ Rust، Daemon و IPC محلی، Tool Registry و CLI مبتنی بر Clap پیاده‌سازی شده‌اند. ابزارهای اولیهٔ لینوکسی برای اطلاعات و منابع سیستم، فایل‌ها، پردازش‌ها، اجرای دستور و نشست‌های تعاملی ترمینال هم اضافه شده‌اند. GitHub Actions بررسی فرمت، تست‌ها و Clippy را در Ubuntu با موفقیت گذرانده است. اجرای واقعی روی Arch و SwayFX هنوز آزمایش نشده و موتورهای دسکتاپ و دسترس‌پذیری، Firefox، Cloudflare Relay، MCP و داشبورد Tauri باقی مانده‌اند.
 
 ## MCPNexus چه اجزایی دارد؟
 
