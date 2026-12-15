@@ -77,12 +77,24 @@ Terminal commands run as the local user. They are not sandboxed. Session output 
 
 Coordinates and scroll deltas are range-checked. The current implementation does not yet expose AT-SPI semantic element discovery or element-level interaction.
 
+## Firefox / Native Messaging
+
+| Tool | Purpose | Availability |
+| --- | --- | --- |
+| `firefox_status` | Report native-host and extension readiness, pending requests and last error. | Always available. |
+| `firefox_tabs_list` | List tabs in the connected Firefox profile. | Extension ready. |
+| `firefox_tab_activate` | Activate a tab by ID and focus its window. | Extension ready. |
+| `firefox_tab_navigate` | Navigate a tab to an HTTP or HTTPS URL. | Extension ready. |
+| `firefox_tab_close` | Close a tab by ID. | Extension ready. |
+| `firefox_page_read` | Read title, URL and visible page text (maximum 50,000 characters). | Extension ready and content script allowed. |
+| `firefox_element_click` | Click by CSS selector or exact visible text. | Extension ready and content script allowed. |
+| `firefox_form_fill` | Fill input, textarea or select controls. | Extension ready and content script allowed. |
+
+Browser action tools are hidden from MCP discovery until the extension sends its ready event. The daemon correlates request IDs across the private Unix socket and Native Messaging host. See [Firefox Integration](FIREFOX.md) for installation, limitations and trust implications.
+
 ## Not implemented yet
 
-The following planned engines are not registered as available tools yet:
-
-- Firefox WebExtension and Native Messaging: tabs, navigation, page text, DOM actions and forms.
-- AT-SPI2 accessibility tree and semantic interaction.
+- AT-SPI2 accessibility tree inspection and semantic interaction.
 - Named persistent MCP client sessions. The current Streamable HTTP endpoint is stateless and reports relay health/in-flight requests only.
 
 Do not infer that a page or capability exists because it appears in the product roadmap or dashboard navigation.
