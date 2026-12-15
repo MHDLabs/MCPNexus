@@ -6,6 +6,160 @@ const MAX_TEXT_BYTES: u64 = 1_048_576;
 const MAX_SEARCH_ENTRIES: usize = 5_000;
 const MAX_COMMAND_OUTPUT_BYTES: usize = 1_048_576;
 
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::Arc,
+};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
+    process::{ChildStdin, Command as TokioCommand},
+    sync::Mutex as AsyncMutex,
+};
+use uuid::Uuid;
+
+const MAX_SESSION_BUFFER: usize = 1_048_576;
+
+struct TerminalSession {
+    pid: u32,
+    stdin: AsyncMutex<Option<ChildStdin>>,
+    output: Arc<AsyncMutex<VecDeque<u8>>>,
+    exit_status: Arc<AsyncMutex<Option<Option<i32>>>>,
+}
+
+#[derive(Clone, Default)]
+pub struct TerminalManager {
+    sessions: Arc<AsyncMutex<HashMap<String, Arc<TerminalSession>>>>,
+}
+
+impl TerminalManager {
+    pub async fn start(&self, args: &Value) -> Result<Value, String> {
+        let program = required_string(args, "command")?;
+        let arguments = args.get("args").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut command = TokioCommand::new(program);
+        for argument in arguments {
+            command.arg(argument.as_str().ok_or_else(|| "all command args must be strings".to_owned())?);
+        }
+        if let Some(cwd) = args.get("cwd").and_then(Value::as_str) {
+            command.current_dir(cwd);
+        }
+        let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped())
+            .stderr(Stdio::piped()).kill_on_drop(true).spawn()
+            .map_err(|error| format!("could not start {program}: {error}"))?;
+        let pid = child.id().ok_or_else(|| "started process did not expose a PID".to_owned())?;
+        let stdin = child.stdin.take().ok_or_else(|| "terminal stdin is unavailable".to_owned())?;
+        let stdout = child.stdout.take().ok_or_else(|| "terminal stdout is unavailable".to_owned())?;
+        let stderr = child.stderr.take().ok_or_else(|| "terminal stderr is unavailable".to_owned())?;
+        let output = Arc::new(AsyncMutex::new(VecDeque::new()));
+        let exit_status = Arc::new(AsyncMutex::new(None));
+
+        tokio::spawn(pump_output(stdout, output.clone(), b"[stdout] "));
+        tokio::spawn(pump_output(stderr, output.clone(), b"[stderr] "));
+        let exit_state = exit_status.clone();
+        tokio::spawn(async move {
+            let status = child.wait().await.ok().map(|status| status.code());
+            *exit_state.lock().await = Some(status);
+        });
+
+        let id = Uuid::new_v4().to_string();
+        let session = Arc::new(TerminalSession {
+            pid,
+            stdin: AsyncMutex::new(Some(stdin)),
+            output,
+            exit_status,
+        });
+        self.sessions.lock().await.insert(id.clone(), session);
+        Ok(json!({"session_id":id,"pid":pid,"state":"running"}))
+    }
+
+    pub async fn read(&self, args: &Value) -> Result<Value, String> {
+        let id = required_string(args, "session_id")?;
+        let session = self.get(id).await?;
+        let mut output = session.output.lock().await;
+        let bytes: Vec<u8> = output.drain(..).collect();
+        drop(output);
+        let exit = *session.exit_status.lock().await;
+        Ok(json!({
+            "session_id":id,
+            "output":String::from_utf8_lossy(&bytes),
+            "running":exit.is_none(),
+            "exit_code":exit.flatten(),
+        }))
+    }
+
+    pub async fn send_input(&self, args: &Value) -> Result<Value, String> {
+        let id = required_string(args, "session_id")?;
+        let input = args.get("input").and_then(Value::as_str)
+            .ok_or_else(|| "missing string argument: input".to_owned())?;
+        let session = self.get(id).await?;
+        let mut stdin = session.stdin.lock().await;
+        let writer = stdin.as_mut().ok_or_else(|| "terminal input is closed".to_owned())?;
+        writer.write_all(input.as_bytes()).await.map_err(|error| error.to_string())?;
+        writer.flush().await.map_err(|error| error.to_string())?;
+        Ok(json!({"session_id":id,"sent_bytes":input.len()}))
+    }
+
+    pub async fn stop(&self, args: &Value) -> Result<Value, String> {
+        let id = required_string(args, "session_id")?;
+        let session = self.get(id).await?;
+        if session.exit_status.lock().await.is_some() {
+            return Ok(json!({"session_id":id,"stopped":false,"state":"exited"}));
+        }
+        let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
+        if result != 0 { return Err(std::io::Error::last_os_error().to_string()); }
+        Ok(json!({"session_id":id,"pid":session.pid,"signal":"SIGTERM","stopped":true}))
+    }
+
+    pub async fn list(&self) -> Value {
+        let sessions = self.sessions.lock().await;
+        let mut items = Vec::new();
+        for (id, session) in sessions.iter() {
+            let exit = *session.exit_status.lock().await;
+            items.push(json!({
+                "session_id":id,
+                "pid":session.pid,
+                "running":exit.is_none(),
+                "exit_code":exit.flatten(),
+            }));
+        }
+        json!({"sessions":items})
+    }
+
+    pub async fn close(&self, args: &Value) -> Result<Value, String> {
+        let id = required_string(args, "session_id")?;
+        let session = self.sessions.lock().await.remove(id)
+            .ok_or_else(|| format!("unknown terminal session: {id}"))?;
+        if session.exit_status.lock().await.is_none() {
+            let _ = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
+        }
+        Ok(json!({"session_id":id,"closed":true}))
+    }
+
+    async fn get(&self, id: &str) -> Result<Arc<TerminalSession>, String> {
+        self.sessions.lock().await.get(id).cloned()
+            .ok_or_else(|| format!("unknown terminal session: {id}"))
+    }
+}
+
+async fn pump_output<R>(mut reader: R, output: Arc<AsyncMutex<VecDeque<u8>>>, prefix: &'static [u8])
+where
+    R: AsyncRead + Unpin,
+{
+    let mut chunk = [0u8; 4096];
+    loop {
+        let count = match reader.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(count) => count,
+        };
+        let mut buffer = output.lock().await;
+        buffer.extend(prefix.iter().copied());
+        buffer.extend(chunk[..count].iter().copied());
+        buffer.push_back(b'\\n');
+        while buffer.len() > MAX_SESSION_BUFFER {
+            buffer.pop_front();
+        }
+    }
+}
+
 pub async fn execute(name: &str, args: Value) -> Result<Value, String> {
     match name {
         "system_info" => system_info().await,
