@@ -141,9 +141,15 @@ impl ToolRegistry {
             ),
             (
                 "terminal_start",
-                "Start an interactive local command session.",
+                "Start a PTY-backed interactive local command session.",
                 "terminal",
-                json!({"type":"object","properties":{"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"}},"required":["command"],"additionalProperties":false}),
+                json!({"type":"object","properties":{"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"},"rows":{"type":"integer","minimum":5,"maximum":200},"cols":{"type":"integer","minimum":10,"maximum":500}},"required":["command"],"additionalProperties":false}),
+            ),
+            (
+                "terminal_resize",
+                "Resize a PTY-backed terminal session.",
+                "terminal",
+                json!({"type":"object","properties":{"session_id":{"type":"string"},"rows":{"type":"integer","minimum":5,"maximum":200},"cols":{"type":"integer","minimum":10,"maximum":500}},"required":["session_id","rows","cols"],"additionalProperties":false}),
             ),
             (
                 "terminal_read",

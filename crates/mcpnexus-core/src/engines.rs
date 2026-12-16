@@ -1,23 +1,21 @@
 use serde_json::{Value, json};
-use std::{fs, path::Path, process::Stdio, time::Duration};
+use std::{
+    collections::{HashMap, VecDeque},
+    fs,
+    io::{self, Read, Write},
+    os::{fd::{AsRawFd, FromRawFd}, unix::process::CommandExt},
+    path::Path,
+    process::{Child, Command as StdCommand, Stdio},
+    sync::{Arc, Mutex as StdMutex, atomic::{AtomicBool, Ordering}},
+    time::Duration,
+};
 use tokio::process::Command;
 
 const MAX_TEXT_BYTES: u64 = 1_048_576;
 const MAX_SEARCH_ENTRIES: usize = 5_000;
 const MAX_COMMAND_OUTPUT_BYTES: usize = 1_048_576;
 
-use std::{
-    collections::{HashMap, VecDeque},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-};
-use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
-    process::{ChildStdin, Command as TokioCommand},
-    sync::Mutex as AsyncMutex,
-};
+use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
 
 const MAX_SESSION_BUFFER: usize = 1_048_576;
@@ -25,9 +23,11 @@ const MAX_TERMINAL_SESSIONS: usize = 8;
 
 struct TerminalSession {
     pid: u32,
-    stdin: AsyncMutex<Option<ChildStdin>>,
-    output: Arc<AsyncMutex<VecDeque<u8>>>,
-    exit_status: Arc<AsyncMutex<Option<i32>>>,
+    writer: StdMutex<File>,
+    master: StdMutex<File>,
+    child: Arc<StdMutex<Child>>,
+    output: Arc<StdMutex<VecDeque<u8>>>,
+    exit_status: Arc<StdMutex<Option<i32>>>,
     running: Arc<AtomicBool>,
 }
 
@@ -50,7 +50,15 @@ impl TerminalManager {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        let mut command = TokioCommand::new(program);
+        let rows = bounded_terminal_dimension(args, "rows", 24, 5, 200)?;
+        let cols = bounded_terminal_dimension(args, "cols", 100, 10, 500)?;
+
+        let (master, slave) = open_pseudoterminal()?;
+        set_pty_size(&master, rows, cols)
+            .map_err(|error| format!("cannot set initial PTY size to {cols}x{rows}: {error}"))?;
+        let slave_fd = slave.as_raw_fd();
+
+        let mut command = StdCommand::new(program);
         for argument in arguments {
             command.arg(
                 argument
@@ -61,67 +69,74 @@ impl TerminalManager {
         if let Some(cwd) = args.get("cwd").and_then(Value::as_str) {
             command.current_dir(cwd);
         }
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
+        command.stdin(Stdio::from(slave.try_clone().map_err(|error| error.to_string())?));
+        command.stdout(Stdio::from(slave.try_clone().map_err(|error| error.to_string())?));
+        command.stderr(Stdio::from(slave.try_clone().map_err(|error| error.to_string())?));
+
+        unsafe {
+            command.pre_exec(move || {
+                if libc::setsid() == -1 {
+                    return Err(io::Error::last_os_error());
+                }
+                if libc::ioctl(slave_fd, libc::TIOCSCTTY as libc::c_ulong, 0) == -1 {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+
+        let child = command
             .spawn()
-            .map_err(|error| format!("could not start {program}: {error}"))?;
-        let pid = child
-            .id()
-            .ok_or_else(|| "started process did not expose a PID".to_owned())?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| "terminal stdin is unavailable".to_owned())?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "terminal stdout is unavailable".to_owned())?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| "terminal stderr is unavailable".to_owned())?;
-        let output = Arc::new(AsyncMutex::new(VecDeque::new()));
-        let exit_status = Arc::new(AsyncMutex::new(None));
+            .map_err(|error| format!("could not start PTY process {program}: {error}"))?;
+        drop(slave);
+
+        let pid = child.id();
+        let writer = master.try_clone().map_err(|error| error.to_string())?;
+        let reader = master.try_clone().map_err(|error| error.to_string())?;
+        let child = Arc::new(StdMutex::new(child));
+        let output = Arc::new(StdMutex::new(VecDeque::new()));
+        let exit_status = Arc::new(StdMutex::new(None));
         let running = Arc::new(AtomicBool::new(true));
 
-        tokio::spawn(pump_output(stdout, output.clone(), b"[stdout] "));
-        tokio::spawn(pump_output(stderr, output.clone(), b"[stderr] "));
-        let exit_state = exit_status.clone();
-        let running_state = running.clone();
-        tokio::spawn(async move {
-            let status = child.wait().await.ok().and_then(|status| status.code());
-            *exit_state.lock().await = status;
-            running_state.store(false, Ordering::Relaxed);
-        });
+        pump_pty_output(reader, output.clone());
+        monitor_child(child.clone(), exit_status.clone(), running.clone());
 
         let id = Uuid::new_v4().to_string();
         let session = Arc::new(TerminalSession {
             pid,
-            stdin: AsyncMutex::new(Some(stdin)),
+            writer: StdMutex::new(writer),
+            master: StdMutex::new(master),
+            child,
             output,
             exit_status,
             running,
         });
         sessions.insert(id.clone(), session);
-        Ok(json!({"session_id":id,"pid":pid,"state":"running"}))
+        Ok(json!({
+            "session_id":id,
+            "pid":pid,
+            "state":"running",
+            "pty":true,
+            "rows":rows,
+            "cols":cols,
+        }))
     }
 
     pub async fn read(&self, args: &Value) -> Result<Value, String> {
         let id = required_string(args, "session_id")?;
         let session = self.get(id).await?;
-        let mut output = session.output.lock().await;
-        let bytes: Vec<u8> = output.drain(..).collect();
-        drop(output);
-        let exit = *session.exit_status.lock().await;
+        let bytes: Vec<u8> = {
+            let mut output = lock_std(&session.output);
+            output.drain(..).collect()
+        };
+        let exit = *lock_std(&session.exit_status);
         let running = session.running.load(Ordering::Relaxed);
         Ok(json!({
             "session_id":id,
             "output":String::from_utf8_lossy(&bytes),
             "running":running,
             "exit_code":exit,
+            "pty":true,
         }))
     }
 
@@ -132,16 +147,25 @@ impl TerminalManager {
             .and_then(Value::as_str)
             .ok_or_else(|| "missing string argument: input".to_owned())?;
         let session = self.get(id).await?;
-        let mut stdin = session.stdin.lock().await;
-        let writer = stdin
-            .as_mut()
-            .ok_or_else(|| "terminal input is closed".to_owned())?;
+        let mut writer = lock_std(&session.writer);
         writer
             .write_all(input.as_bytes())
-            .await
-            .map_err(|error| error.to_string())?;
-        writer.flush().await.map_err(|error| error.to_string())?;
+            .map_err(|error| format!("cannot write to PTY: {error}"))?;
+        writer
+            .flush()
+            .map_err(|error| format!("cannot flush PTY input: {error}"))?;
         Ok(json!({"session_id":id,"sent_bytes":input.len()}))
+    }
+
+    pub async fn resize(&self, args: &Value) -> Result<Value, String> {
+        let id = required_string(args, "session_id")?;
+        let rows = bounded_terminal_dimension(args, "rows", 24, 5, 200)?;
+        let cols = bounded_terminal_dimension(args, "cols", 100, 10, 500)?;
+        let session = self.get(id).await?;
+        let master = lock_std(&session.master);
+        set_pty_size(&master, rows, cols)
+            .map_err(|error| format!("cannot resize PTY to {cols}x{rows}: {error}"))?;
+        Ok(json!({"session_id":id,"rows":rows,"cols":cols,"resized":true}))
     }
 
     pub async fn stop(&self, args: &Value) -> Result<Value, String> {
@@ -152,7 +176,10 @@ impl TerminalManager {
         }
         let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
         if result != 0 {
-            return Err(std::io::Error::last_os_error().to_string());
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(libc::ESRCH) {
+                return Err(error.to_string());
+            }
         }
         Ok(json!({"session_id":id,"pid":session.pid,"signal":"SIGTERM","stopped":true}))
     }
@@ -161,13 +188,14 @@ impl TerminalManager {
         let sessions = self.sessions.lock().await;
         let mut items = Vec::new();
         for (id, session) in sessions.iter() {
-            let exit = *session.exit_status.lock().await;
+            let exit = *lock_std(&session.exit_status);
             let running = session.running.load(Ordering::Relaxed);
             items.push(json!({
                 "session_id":id,
                 "pid":session.pid,
                 "running":running,
                 "exit_code":exit,
+                "pty":true,
             }));
         }
         json!({"sessions":items})
@@ -181,10 +209,18 @@ impl TerminalManager {
             .await
             .remove(id)
             .ok_or_else(|| format!("unknown terminal session: {id}"))?;
-        if session.running.load(Ordering::Relaxed) {
-            let _ = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
-        }
+        terminate_session(&session);
         Ok(json!({"session_id":id,"closed":true}))
+    }
+
+    pub async fn shutdown(&self) {
+        let sessions = {
+            let mut active = self.sessions.lock().await;
+            std::mem::take(&mut *active)
+        };
+        for (_, session) in sessions {
+            terminate_session(&session);
+        }
     }
 
     async fn get(&self, id: &str) -> Result<Arc<TerminalSession>, String> {
@@ -197,22 +233,148 @@ impl TerminalManager {
     }
 }
 
-async fn pump_output<R>(mut reader: R, output: Arc<AsyncMutex<VecDeque<u8>>>, prefix: &'static [u8])
-where
-    R: AsyncRead + Unpin,
-{
-    let mut chunk = [0u8; 4096];
-    loop {
-        let count = match reader.read(&mut chunk).await {
-            Ok(0) | Err(_) => break,
-            Ok(count) => count,
-        };
-        let mut buffer = output.lock().await;
-        buffer.extend(prefix.iter().copied());
-        buffer.extend(chunk[..count].iter().copied());
-        buffer.push_back(b'\n');
-        while buffer.len() > MAX_SESSION_BUFFER {
-            buffer.pop_front();
+fn bounded_terminal_dimension(
+    args: &Value,
+    key: &str,
+    default: u16,
+    minimum: u16,
+    maximum: u16,
+) -> Result<u16, String> {
+    let value = match args.get(key) {
+        None => default as u64,
+        Some(value) => value
+            .as_u64()
+            .ok_or_else(|| format!("{key} must be a positive integer"))?,
+    };
+    let value = u16::try_from(value).map_err(|_| format!("{key} is outside the supported range"))?;
+    if !(minimum..=maximum).contains(&value) {
+        return Err(format!("{key} must be between {minimum} and {maximum}"));
+    }
+    Ok(value)
+}
+
+unsafe extern "C" {
+    fn posix_openpt(flags: libc::c_int) -> libc::c_int;
+    fn grantpt(fd: libc::c_int) -> libc::c_int;
+    fn unlockpt(fd: libc::c_int) -> libc::c_int;
+    fn ptsname_r(
+        fd: libc::c_int,
+        buffer: *mut libc::c_char,
+        length: libc::size_t,
+    ) -> libc::c_int;
+}
+
+fn open_pseudoterminal() -> Result<(File, File), String> {
+    let master_fd =
+        unsafe { posix_openpt(libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC) };
+    if master_fd < 0 {
+        return Err(format!("cannot open PTY master: {}", io::Error::last_os_error()));
+    }
+    let master = unsafe { File::from_raw_fd(master_fd) };
+
+    if unsafe { grantpt(master_fd) } != 0 {
+        return Err(format!("cannot grant PTY slave: {}", io::Error::last_os_error()));
+    }
+    if unsafe { unlockpt(master_fd) } != 0 {
+        return Err(format!("cannot unlock PTY slave: {}", io::Error::last_os_error()));
+    }
+
+    let mut slave_name = [0 as libc::c_char; 256];
+    let name_result =
+        unsafe { ptsname_r(master_fd, slave_name.as_mut_ptr(), slave_name.len()) };
+    if name_result != 0 {
+        return Err(format!(
+            "cannot resolve PTY slave path: {}",
+            io::Error::from_raw_os_error(name_result)
+        ));
+    }
+    let slave_fd = unsafe {
+        libc::open(
+            slave_name.as_ptr(),
+            libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC,
+        )
+    };
+    if slave_fd < 0 {
+        return Err(format!("cannot open PTY slave: {}", io::Error::last_os_error()));
+    }
+    let slave = unsafe { File::from_raw_fd(slave_fd) };
+    Ok((master, slave))
+}
+
+fn set_pty_size(master: &File, rows: u16, cols: u16) -> io::Result<()> {
+    let size = libc::winsize {
+        ws_row: rows,
+        ws_col: cols,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    let result = unsafe { libc::ioctl(master.as_raw_fd(), libc::TIOCSWINSZ, &size) };
+    if result == -1 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+fn lock_std<T>(mutex: &StdMutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn pump_pty_output(mut reader: File, output: Arc<StdMutex<VecDeque<u8>>>) {
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 4096];
+        loop {
+            let count = match reader.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(count) => count,
+            };
+            let mut buffer = lock_std(&output);
+            buffer.extend(chunk[..count].iter().copied());
+            while buffer.len() > MAX_SESSION_BUFFER {
+                buffer.pop_front();
+            }
+        }
+    });
+}
+
+fn monitor_child(
+    child: Arc<StdMutex<Child>>,
+    exit_status: Arc<StdMutex<Option<i32>>>,
+    running: Arc<AtomicBool>,
+) {
+    std::thread::spawn(move || {
+        loop {
+            let status = lock_std(&child).try_wait();
+            match status {
+                Ok(Some(status)) => {
+                    *lock_std(&exit_status) = status.code();
+                    running.store(false, Ordering::Relaxed);
+                    break;
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(40)),
+                Err(_) => {
+                    running.store(false, Ordering::Relaxed);
+                    break;
+                }
+            }
+        }
+    });
+}
+
+fn terminate_session(session: &TerminalSession) {
+    if session.running.load(Ordering::Relaxed) {
+        let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
+        if result != 0 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(libc::ESRCH) {
+                tracing::warn!(
+                    event = "terminal_session_terminate_failed",
+                    pid = session.pid,
+                    error = %error
+                );
+            }
         }
     }
 }
@@ -240,6 +402,7 @@ pub async fn execute(
         "terminal_start" => terminals.start(&args).await,
         "terminal_read" => terminals.read(&args).await,
         "terminal_send_input" => terminals.send_input(&args).await,
+        "terminal_resize" => terminals.resize(&args).await,
         "terminal_stop" => terminals.stop(&args).await,
         "terminal_list" => Ok(terminals.list().await),
         "terminal_close" => terminals.close(&args).await,
@@ -747,27 +910,65 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn interactive_terminal_accepts_input_and_buffers_output() {
+    async fn interactive_terminal_uses_a_real_pty_and_supports_resize() {
         let manager = TerminalManager::default();
-        let started = manager.start(&json!({"command":"cat"})).await.unwrap();
+        let started = manager
+            .start(&json!({
+                "command":"/bin/sh",
+                "args":["-c","if [ -t 0 ] && [ -t 1 ] && [ -t 2 ]; then printf 'PTY_READY\\n'; else printf 'NO_PTY\\n'; fi; IFS= read -r line; printf 'PTY_VALUE:%s\\n' \"$line\""]
+            }))
+            .await
+            .unwrap();
         let session_id = started["session_id"].as_str().unwrap();
+        assert_eq!(started["pty"], true);
+
+        let resized = manager
+            .resize(&json!({"session_id":session_id,"rows":42,"cols":132}))
+            .await
+            .unwrap();
+        assert_eq!(resized["rows"], 42);
+        assert_eq!(resized["cols"], 132);
+
+        let mut captured = String::new();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let result = manager
+                    .read(&json!({"session_id":session_id}))
+                    .await
+                    .unwrap();
+                captured.push_str(result["output"].as_str().unwrap_or_default());
+                if captured.contains("PTY_READY") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(captured.contains("PTY_READY"));
+        assert!(!captured.contains("NO_PTY"));
 
         manager
-            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\n"}))
+            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\\n"}))
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let result = manager
+                    .read(&json!({"session_id":session_id}))
+                    .await
+                    .unwrap();
+                captured.push_str(result["output"].as_str().unwrap_or_default());
+                if captured.contains("PTY_VALUE:hello-mcpnexus") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(captured.contains("PTY_VALUE:hello-mcpnexus"));
 
-        let result = manager
-            .read(&json!({"session_id":session_id}))
-            .await
-            .unwrap();
-        assert!(
-            result["output"]
-                .as_str()
-                .unwrap()
-                .contains("hello-mcpnexus")
-        );
         manager
             .close(&json!({"session_id":session_id}))
             .await
