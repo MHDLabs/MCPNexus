@@ -1,64 +1,71 @@
 # Contributing to MCPNexus
 
-Thanks for your interest in MCPNexus. The project is currently in its documentation and architecture planning stage. Contributions should respect the product boundaries and decisions recorded in the documentation.
-
-## Current status
-
-The repository currently describes a planned application. A documented feature is not necessarily implemented. Do not describe planned behavior as working functionality, and do not add placeholder code merely to make the repository look active.
+Thanks for helping improve MCPNexus. The project is implementing its approved MVP for Arch Linux, SwayFX, Wayland and Firefox. The repository contains Rust, TypeScript, JavaScript and packaging code. Source implementation, automated verification and real target-session verification are tracked separately.
 
 ## Before proposing a change
 
-1. Read the [project overview](docs/OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md).
-2. Check [architecture decisions](docs/DECISIONS.md) for existing decisions and unresolved questions.
-3. Keep changes focused. A documentation correction should not silently change the product scope.
-4. For a meaningful architecture change, explain the trade-off and update the decision log.
+1. Read the project overview, architecture and implementation roadmap.
+2. Review architecture decisions and the implementation plan.
+3. Check the feature catalogue and security notes for known limitations.
+4. Keep changes focused. Explain any scope or architectural change and update the relevant decision record.
 
 ## Product boundaries
 
 - MCPNexus is a local computer-control runtime, not an AI model or autonomous agent.
-- AI reasoning is expected to happen in a cloud provider or MCP client.
-- Tool execution belongs on the user's own computer.
-- The initial target is Arch Linux with SwayFX on Wayland.
+- AI reasoning happens in a cloud provider or MCP client.
+- Tool execution happens on the user's own computer through the shared Rust Core.
+- The initial target is Arch Linux with SwayFX on Wayland and Firefox.
 - The cloud relay is provisioned in the user's own Cloudflare account.
-- The Tauri dashboard and CLI must use the same Rust core and must not implement separate business logic.
-- Headless operation is a first-class requirement.
-- Advanced hardening is not a prerequisite for implementing the MVP's core workflows.
+- The daemon, CLI, MCP dispatcher and Tauri dashboard use one shared Core and Tool Registry.
+- Headless operation must remain independent of Tauri, WebKit and a graphical session.
+- Do not describe a source-only capability as target-platform verified.
 
 ## Documentation standards
 
-- Use clear, direct English for technical documents.
-- Keep README.md and README-fa.md aligned when project scope or major behavior changes.
-- Mark functionality as planned, in progress, implemented, or deferred. Never imply that a planned feature is already available.
+- All repository documentation and UI copy are English-only.
+- Maintain one canonical README.md; do not add translated README variants.
+- Keep the roadmap and feature catalogue aligned with the actual source and CI state.
+- Record platform limitations and unverified assumptions explicitly.
 - Prefer concrete acceptance criteria over vague claims such as “fully supported”.
-- Record platform limitations and unverified integration assumptions.
-- Keep examples consistent with the CLI and architecture specifications.
-- Do not add a license statement unless a project license has actually been selected and committed.
+- Keep examples consistent with the implemented CLI and configuration.
+- The project is licensed under MIT. Preserve the existing license and notices.
 
-## Implementation standards for future contributions
+## Runtime and dependencies
 
-When implementation begins:
+- Use Node.js 24.x for all Node-based tooling. The repository pins this in .nvmrc and .node-version; the Cloudflare package enforces the same major version.
+- Install Cloudflare dependencies from cloudflare/ with npm ci.
+- Keep the Rust workspace locked. Update Cargo.lock intentionally when dependencies change.
+- Avoid adding runtime dependencies without a clear requirement and documented trade-off.
 
-- Keep the core independent from Tauri and the webview.
+## Implementation standards
+
+- Keep the Core independent from Tauri and the webview.
 - Keep provider-specific behavior out of the MCP and tool layers.
-- Keep desktop, Firefox, and system integrations behind clear engine boundaries.
-- Prefer small dependencies and a lightweight runtime.
-- Avoid duplicating state or business logic between GUI and CLI.
-- Validate capabilities at runtime where desktop/compositor support may vary.
-- Add tests at the boundaries between the relay, MCP layer, tool registry, and local engines.
-- Document behavior and limitations alongside the relevant feature.
+- Keep desktop, Firefox and system integrations behind clear engine boundaries.
+- Keep schemas and capability state in the shared Tool Registry.
+- Validate capabilities at runtime where compositor, browser and accessibility support may vary.
+- Add tests at the boundaries between IPC, the relay, MCP, the registry and local engines.
+- Bound inputs, outputs, concurrency and long-running operations.
+- Do not silently relax the restricted-by-default remote mutation policy.
+- Treat terminal, filesystem, browser and accessibility access as local-user capabilities, not as sandboxed execution.
 
-## Pull requests
+## Validation
 
-A good pull request should:
+GitHub Actions is the canonical validation environment for this repository. The workflow checks:
 
-- Explain the problem and the intended result.
-- Identify affected documentation, components, and roadmap items.
-- State what was tested and what could not be tested.
-- Include screenshots for meaningful dashboard UI changes.
-- Avoid unrelated formatting or generated-file churn.
+- Rust formatting, workspace tests and Clippy.
+- Cloudflare Worker type checking and tests under Node.js 24.
+- Dashboard and Firefox JavaScript syntax.
+- Arch Linux workspace tests, Clippy, release builds and makepkg.
 
-Do not bundle source-code changes into a documentation-only change unless the pull request explicitly covers both and explains why.
+State exactly which checks passed. Do not claim real SwayFX, WebKitGTK, tray-host, Firefox-profile or deployed Cloudflare interoperability verification unless those tests were actually performed on the target environment.
 
-## Scope and discussion
+## Pull requests and changes
 
-Large features should be discussed before implementation. If a capability cannot be supported reliably on the initial platform, document the limitation and propose a fallback rather than pretending it is universally available.
+A good change explains the problem, intended result, affected components and documentation, tests performed, and any remaining limitations. Include screenshots for meaningful dashboard visual changes when available. Avoid unrelated formatting or generated-file churn.
+
+For the maintainer's automated development workflow, changes are committed directly to main; create or delete branches only when explicitly requested.
+
+## Security and privacy
+
+Never commit secrets, access tokens, private keys or real user data. Keep Cloudflare client and daemon credentials separate. Do not expose production credentials in examples, screenshots, logs or test fixtures. Report security issues privately rather than publishing an exploit or sensitive data.

@@ -24,7 +24,7 @@ Build with a clean Arch build environment:
 makepkg --cleanbuild --syncdeps --check
 ```
 
-The package's `check()` function runs the workspace tests using the release profile. The GitHub Actions Arch job checks formatting, full-workspace tests, Clippy, both release binaries and a real `makepkg` run using the exact workflow commit as its source. It uploads the package, binaries, PKGBUILD and SHA256 checksums as a workflow artifact only after all steps pass.
+The package's `check()` function runs the locked workspace test suite. The `build()` function compiles the workspace release binaries. The GitHub Actions Arch job checks formatting, full-workspace tests, Clippy, both release binaries and a real `makepkg` run using the exact workflow commit as its source. It uploads the package, binaries, PKGBUILD and SHA256 checksums as a workflow artifact only after all steps pass.
 
 ## Run as a user service
 

@@ -35,7 +35,7 @@ Implemented:
 - Single-instance detection and graceful signal shutdown.
 - Shared Tool Registry, JSON Schemas and runtime capability states.
 - Pause/resume state shared by CLI, dashboard and daemon.
-- Paused mode rejects local tool invocations; relay dispatch returns a correlated service-paused error while health/status requests remain available.
+- Paused mode rejects local tool invocations and remote tools/call requests with a correlated service-paused error. MCP initialization, tool discovery and relay health remain available.
 
 Acceptance checks:
 - Formatting, tests and Clippy pass in CI.

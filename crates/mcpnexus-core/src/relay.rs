@@ -73,6 +73,10 @@ pub async fn run_relay_loop(
     }
 }
 
+fn is_mcp_tool_call(payload: &Value) -> bool {
+    payload.get("method").and_then(Value::as_str) == Some("tools/call")
+}
+
 fn paused_error_response(id: &Value) -> Value {
     if id.is_null() {
         Value::Null
@@ -200,7 +204,7 @@ async fn connect_and_serve(url: &str, token: &str, context: RelayContext) -> Res
                             let _permit = permit;
                             let snapshot = registry.lock().await.clone();
                             let rpc_id = payload.get("id").cloned().unwrap_or(Value::Null);
-                            let response = if paused.load(Ordering::Relaxed) {
+                            let response = if paused.load(Ordering::Relaxed) && is_mcp_tool_call(&payload) {
                                 paused_error_response(&rpc_id)
                             } else {
                                 match tokio::time::timeout(
@@ -262,6 +266,28 @@ mod tests {
         assert!(websocket_url("http://example.workers.dev").is_err());
         assert!(websocket_url("https://").is_err());
         assert!(websocket_url("https://example.workers.dev?token=x").is_err());
+    }
+
+    #[test]
+    fn pause_only_blocks_remote_tool_invocations() {
+        assert!(is_mcp_tool_call(&json!({
+            "jsonrpc":"2.0",
+            "id":1,
+            "method":"tools/call",
+            "params":{}
+        })));
+        assert!(!is_mcp_tool_call(&json!({
+            "jsonrpc":"2.0",
+            "id":2,
+            "method":"tools/list",
+            "params":{}
+        })));
+        assert!(!is_mcp_tool_call(&json!({
+            "jsonrpc":"2.0",
+            "id":3,
+            "method":"initialize",
+            "params":{}
+        })));
     }
 
     #[test]

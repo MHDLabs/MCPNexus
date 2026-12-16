@@ -15,7 +15,7 @@ This document describes the approved product capabilities and their current stat
 | Tauri dashboard and tray | Redesigned English liquid-glass UI; shared Core controls and pause/resume tray actions implemented in source | Dashboard/Firefox JavaScript syntax checks passed on the preceding UI commit; latest Rust/Arch gate pending | Real WebKit rendering, SwayFX and tray-host test pending |
 | Security | Restricted-by-default mode and local trusted-mode switch implemented | Config, registry and Rust tests | Threat review and per-client authorization still pending |
 
-The **restricted** policy blocks the mutating tools in the current Registry deny-list. Read-only tools can still expose user-readable files, browser page contents and UI text. Pause mode is separate: it rejects all local tool invocations and remote tools/call requests until resumed. Treat the relay and MCP client credentials as sensitive.
+The **restricted** policy blocks the mutating tools in the current Registry deny-list. Read-only tools can still expose user-readable files, browser page contents and UI text. Pause mode is separate: it rejects all local tool invocations and remote tools/call requests until resumed, while MCP initialization, tools/list and relay health remain available. Treat the relay and MCP client credentials as sensitive.
 
 
 ## 1. Feature status vocabulary
