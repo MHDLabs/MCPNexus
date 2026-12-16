@@ -250,7 +250,7 @@ fn bounded_terminal_dimension(
     maximum: u16,
 ) -> Result<u16, String> {
     let value = match args.get(key) {
-        None => default as u64,
+        None => u64::from(default),
         Some(value) => value
             .as_u64()
             .ok_or_else(|| format!("{key} must be a positive integer"))?,
@@ -922,6 +922,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn terminal_dimensions_are_bounded() {
+        assert_eq!(
+            bounded_terminal_dimension(&json!({}), "rows", 24, 5, 200).unwrap(),
+            24
+        );
+        assert!(bounded_terminal_dimension(&json!({"rows":4}), "rows", 24, 5, 200).is_err());
+        assert!(bounded_terminal_dimension(&json!({"cols":501}), "cols", 100, 10, 500).is_err());
+    }
+
     #[tokio::test]
     async fn interactive_terminal_uses_a_real_pty_and_supports_resize() {
         let manager = TerminalManager::default();
@@ -933,7 +943,7 @@ mod tests {
             .await
             .unwrap();
         let session_id = started["session_id"].as_str().unwrap();
-        assert_eq!(started["pty"], true);
+        assert!(started["pty"].as_bool().unwrap_or(false));
 
         let resized = manager
             .resize(&json!({"session_id":session_id,"rows":42,"cols":132}))
@@ -981,6 +991,7 @@ mod tests {
         .await
         .unwrap();
         assert!(captured.contains("PTY_VALUE:hello-mcpnexus"));
+        assert!(captured.contains("PTY_SIZE:42 132"));
 
         manager
             .close(&json!({"session_id":session_id}))

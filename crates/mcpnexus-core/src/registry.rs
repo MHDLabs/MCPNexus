@@ -11,7 +11,6 @@ const RESTRICTED_REMOTE_TOOLS: &[&str] = &[
     "terminal_execute_command",
     "terminal_start",
     "terminal_send_input",
-    "terminal_resize",
     "terminal_stop",
     "terminal_close",
     "desktop_window_focus",
