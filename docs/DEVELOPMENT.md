@@ -90,4 +90,4 @@ Update the relevant documentation with each behavior change: FEATURES, ARCHITECT
 
 GitHub Actions includes an Arch Linux container job that checks formatting, runs workspace tests and Clippy, builds release binaries and runs `makepkg` against the exact workflow commit. The resulting package and binaries are uploaded only when the release job passes. This is a reproducible package/build check; it does not replace runtime validation on an actual SwayFX desktop.
 
-The initial PKGBUILD and user service unit live under `packaging/`. The PKGBUILD is tag-based and must only be used after the matching version tag exists. See [Arch Packaging](ARCH-PACKAGING.md).
+The initial PKGBUILD and user service unit live under `packaging/`. The PKGBUILD pins an immutable Git commit; the Arch CI job substitutes the exact workflow SHA and performs a pacman install/file/CLI/removal smoke test after building. See [Arch Packaging](ARCH-PACKAGING.md).

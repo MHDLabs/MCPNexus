@@ -14,9 +14,9 @@ The package installs:
 - Firefox extension source under `/usr/share/mcpnexus/firefox-extension/`
 - License and user documentation under `/usr/share/doc/mcpnexus`
 
-## Build from a tagged source release
+## Reproducible source pinning
 
-The PKGBUILD expects a matching Git tag named `v${pkgver}`. A release tag must not be created until the release workflow has built and tested that exact commit.
+The PKGBUILD pins its source to an immutable 40-character Git commit through `_commit`; it does not depend on a tag existing. The Arch CI job replaces that value with the exact `GITHUB_SHA` being tested, then verifies that the generated package installs and removes cleanly. The package version remains `0.1.0-2` until a deliberate versioned release is prepared.
 
 Build with a clean Arch build environment:
 
@@ -24,7 +24,7 @@ Build with a clean Arch build environment:
 makepkg --cleanbuild --syncdeps --check
 ```
 
-The package's `check()` function runs the locked workspace test suite. The `build()` function compiles the workspace release binaries. The GitHub Actions Arch job checks formatting, full-workspace tests, Clippy, both release binaries and a real `makepkg` run using the exact workflow commit as its source. It uploads the package, binaries, PKGBUILD and SHA256 checksums as a workflow artifact only after all steps pass.
+The package's `check()` function runs the locked workspace test suite. The `build()` function compiles the workspace release binaries. The GitHub Actions Arch job checks formatting, full-workspace tests, Clippy, both release binaries and a real `makepkg` run using the exact workflow commit as its source. It then installs the package with pacman, checks the installed file set and CLI version, removes the package, and verifies that key installed files are gone. It uploads the package, binaries, PKGBUILD and SHA256 checksums only after all steps pass.
 
 ## Run as a user service
 

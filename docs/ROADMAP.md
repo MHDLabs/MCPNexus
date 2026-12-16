@@ -188,6 +188,8 @@ Implemented:
 - Arch PKGBUILD and user service unit.
 - Desktop entry, application icon and Firefox Native Messaging installation files.
 - GitHub Actions format, Rust test/Clippy, Worker typecheck/tests, JavaScript syntax checks, Arch workspace build and makepkg packaging.
+- Immutable PKGBUILD source pinning to the exact workflow commit.
+- Arch CI package install, installed-file/CLI verification and package removal smoke-test steps (pending the next workflow result).
 - Release artifact and checksum generation after all required CI gates pass.
 - Node.js 24.x pinning for the Cloudflare toolchain and Node-24-compatible GitHub Actions.
 
@@ -199,7 +201,7 @@ Remaining release gates:
 5. Real SwayFX, Wayland input, grim screenshot and AT-SPI2 validation.
 6. Tauri WebKit rendering and system tray validation.
 7. Review the current single shared MCP client credential and remaining authorization limitations.
-8. Verify installation, user-service lifecycle, upgrade and removal flows.
+8. Verify the automated pacman install/file/CLI/removal smoke test, then validate upgrade and user-service lifecycle flows on the target Arch session.
 9. Record hardware/resource observations and publish a versioned Arch release only after the release commit is green.
 
 ## Post-MVP

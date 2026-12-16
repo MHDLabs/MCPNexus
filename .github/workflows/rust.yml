@@ -90,14 +90,36 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Build and validate the Arch package
         run: |
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
-            sed -i "s/#tag=v\${pkgver}/#commit=${GITHUB_SHA}/" packaging/arch/PKGBUILD
-          fi
+          sed -i "s/^_commit=.*/_commit='${GITHUB_SHA}'/" packaging/arch/PKGBUILD
+          grep -F "#commit=${GITHUB_SHA}" packaging/arch/PKGBUILD
           useradd --create-home builder
           mkdir -p dist
           chown -R builder:builder "$GITHUB_WORKSPACE"
           cd packaging/arch
           runuser -u builder -- env PKGDEST="$GITHUB_WORKSPACE/dist" CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" makepkg --nodeps --noconfirm --cleanbuild
+      - name: Install, verify and remove the built Arch package
+        run: |
+          package="$(find dist -maxdepth 1 -type f -name 'mcpnexus-[0-9]*.pkg.tar.zst' -print -quit)"
+          test -n "$package"
+          pacman -U --noconfirm "$package"
+          pacman -Qk mcpnexus
+          test -x /usr/bin/mhd-mcp
+          test -x /usr/bin/mcpnexus-dashboard
+          test -x /usr/bin/mcpnexus-firefox-host
+          test -f /usr/lib/mozilla/native-messaging-hosts/dev.mhdlabs.mcpnexus.json
+          test -f /usr/share/mcpnexus/firefox-extension/manifest.json
+          test -f /usr/lib/systemd/user/mcpnexus.service
+          test -f /usr/share/applications/mcpnexus.desktop
+          test -f /usr/share/licenses/mcpnexus/LICENSE
+          /usr/bin/mhd-mcp --version
+          pacman -R --noconfirm mcpnexus
+          for path in /usr/bin/mhd-mcp /usr/bin/mcpnexus-dashboard /usr/bin/mcpnexus-firefox-host /usr/lib/systemd/user/mcpnexus.service; do
+            test ! -e "$path"
+          done
+          if pacman -Q mcpnexus >/dev/null 2>&1; then
+            echo "mcpnexus package remained installed after removal" >&2
+            exit 1
+          fi
       - name: Prepare release artifacts
         run: |
           mkdir -p dist

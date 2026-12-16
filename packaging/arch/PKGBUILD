@@ -1,7 +1,7 @@
 # Maintainer: MHDLabs
 pkgname=mcpnexus
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Local computer-control runtime for cloud MCP clients"
 arch=('x86_64')
 url="https://github.com/MHDLabs/MCPNexus"
@@ -9,7 +9,8 @@ license=('MIT')
 depends=('glibc' 'gcc-libs' 'curl' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg')
 makedepends=('rust' 'cargo' 'git' 'pkgconf')
 optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input and scrolling' 'wtype: keyboard input' 'firefox: Firefox browser integration' 'at-spi2-core: desktop accessibility tree and semantic controls' 'systemd: user service management')
-source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#tag=v${pkgver}")
+_commit='997a5a2ac595f0d7c7027166015a2ae979738715'
+source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#commit=${_commit}")
 sha256sums=('SKIP')
 
 prepare() {
