@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
-    fs,
+    fs::{self, File},
     io::{self, Read, Write},
     os::{
         fd::{AsRawFd, FromRawFd},
@@ -31,7 +31,6 @@ struct TerminalSession {
     pid: u32,
     writer: StdMutex<File>,
     master: StdMutex<File>,
-    child: Arc<StdMutex<Child>>,
     output: Arc<StdMutex<VecDeque<u8>>>,
     exit_status: Arc<StdMutex<Option<i32>>>,
     running: Arc<AtomicBool>,
@@ -105,20 +104,18 @@ impl TerminalManager {
         let pid = child.id();
         let writer = master.try_clone().map_err(|error| error.to_string())?;
         let reader = master.try_clone().map_err(|error| error.to_string())?;
-        let child = Arc::new(StdMutex::new(child));
         let output = Arc::new(StdMutex::new(VecDeque::new()));
         let exit_status = Arc::new(StdMutex::new(None));
         let running = Arc::new(AtomicBool::new(true));
 
         pump_pty_output(reader, output.clone());
-        monitor_child(child.clone(), exit_status.clone(), running.clone());
+        monitor_child(child, exit_status.clone(), running.clone());
 
         let id = Uuid::new_v4().to_string();
         let session = Arc::new(TerminalSession {
             pid,
             writer: StdMutex::new(writer),
             master: StdMutex::new(master),
-            child,
             output,
             exit_status,
             running,
@@ -186,7 +183,7 @@ impl TerminalManager {
         if !session.running.load(Ordering::Relaxed) {
             return Ok(json!({"session_id":id,"stopped":false,"state":"exited"}));
         }
-        let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
+        let result = unsafe { libc::kill(-(session.pid as libc::pid_t), libc::SIGTERM) };
         if result != 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(libc::ESRCH) {
@@ -359,13 +356,14 @@ fn pump_pty_output(mut reader: File, output: Arc<StdMutex<VecDeque<u8>>>) {
 }
 
 fn monitor_child(
-    child: Arc<StdMutex<Child>>,
+    child: Child,
     exit_status: Arc<StdMutex<Option<i32>>>,
     running: Arc<AtomicBool>,
 ) {
     std::thread::spawn(move || {
+        let mut child = child;
         loop {
-            let status = lock_std(&child).try_wait();
+            let status = child.try_wait();
             match status {
                 Ok(Some(status)) => {
                     *lock_std(&exit_status) = status.code();
@@ -968,7 +966,7 @@ mod tests {
         assert!(!captured.contains("NO_PTY"));
 
         manager
-            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\\n"}))
+            .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\n"}))
             .await
             .unwrap();
         tokio::time::timeout(Duration::from_secs(3), async {

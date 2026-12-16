@@ -199,17 +199,19 @@ async function renderTerminal() {
   const sessionCards = sessions.map(function (session) {
     const id = esc(session.session_id);
     const state = session.running ? "Running" : "Exited · " + (session.exit_code === null ? "unknown" : session.exit_code);
-    return '<article class="card span-12" data-terminal-session="' + id + '"><div class="row"><h2 class="card-title">Session ' + id.slice(0, 8) + '</h2>' + badge(state, session.running ? "" : "warning") + '</div>' +
+    return '<article class="card span-12" data-terminal-session="' + id + '"><div class="row"><h2 class="card-title">PTY Session ' + id.slice(0, 8) + '</h2>' + badge(state, session.running ? "" : "warning") + '</div>' +
       '<div class="data-row"><span>Process ID</span><strong>' + esc(session.pid) + '</strong></div><div class="actions">' + button("Read output", "terminal-read") + button("Stop process", "terminal-stop", "danger") + button("Close session", "terminal-close") + '</div>' +
-      '<pre class="pre" id="terminal-output-' + id + '">Output is not loaded. Select Read output.</pre><div class="field"><label for="terminal-input-' + id + '">Send input</label><textarea class="textarea" id="terminal-input-' + id + '" rows="2" placeholder="Send input to the running process"></textarea></div>' +
-      '<div class="actions">' + button("Send input", "terminal-send", "primary") + '</div></article>';
+      '<pre class="pre" id="terminal-output-' + id + '">Output is not loaded. Select Read output.</pre><div class="field"><label for="terminal-input-' + id + '">Send input</label><textarea class="textarea" id="terminal-input-' + id + '" rows="2" placeholder="Send input to the running PTY"></textarea></div>' +
+      '<div class="split"><div class="field"><label for="terminal-rows-' + id + '">Rows</label><input id="terminal-rows-' + id + '" class="input" type="number" min="5" max="200" value="24"></div><div class="field"><label for="terminal-cols-' + id + '">Columns</label><input id="terminal-cols-' + id + '" class="input" type="number" min="10" max="500" value="100"></div></div>' +
+      '<div class="actions">' + button("Send input", "terminal-send", "primary") + button("Resize PTY", "terminal-resize") + '</div></article>';
   }).join("");
   content.innerHTML = '<div class="page-stack"><div class="grid"><article class="card span-12"><h2 class="card-title">Start a managed process</h2><div class="split">' +
     '<div class="field"><label for="terminal-command">Program</label><input id="terminal-command" class="input" value="bash" autocomplete="off"></div>' +
     '<div class="field"><label for="terminal-args">Arguments (JSON array)</label><input id="terminal-args" class="input" value="[]" spellcheck="false"></div></div>' +
     '<div class="field"><label for="terminal-cwd">Working directory (optional)</label><input id="terminal-cwd" class="input" placeholder="/home/user/project"></div>' +
-    '<div class="actions">' + button("Start session", "terminal-start", "primary") + button("Refresh sessions", "terminal-refresh") + '</div>' +
-    '<p class="muted">Programs run with the current user’s permissions. This is a process session, not a privilege boundary. Only start software you trust.</p></article>' +
+    '<div class="split"><div class="field"><label for="terminal-rows">Initial rows</label><input id="terminal-rows" class="input" type="number" min="5" max="200" value="24"></div><div class="field"><label for="terminal-cols">Initial columns</label><input id="terminal-cols" class="input" type="number" min="10" max="500" value="100"></div></div>' +
+    '<div class="actions">' + button("Start PTY session", "terminal-start", "primary") + button("Refresh sessions", "terminal-refresh") + '</div>' +
+    '<p class="muted">Each session owns a real pseudo-terminal. Programs run with the current user’s permissions. Only start software you trust.</p></article>' +
     '<div class="section-head"><div><h2>Managed sessions</h2><p>' + sessions.length + ' active or retained session(s).</p></div></div>' +
     (sessionCards || '<article class="card span-12"><div class="empty">No managed terminal sessions are currently registered.</div></article>') + '</div></div>';
 }
@@ -356,14 +358,18 @@ content.addEventListener("click", async function (event) {
       if (!command) throw new Error("Program is required.");
       const args = JSON.parse(rawArgs);
       if (!Array.isArray(args) || args.some(function (value) { return typeof value !== "string"; })) throw new Error("Arguments must be a JSON array of strings.");
-      const payload = { command: command, args: args };
+      const rows = Number(q("#terminal-rows").value);
+      const cols = Number(q("#terminal-cols").value);
+      if (!Number.isInteger(rows) || rows < 5 || rows > 200) throw new Error("Rows must be between 5 and 200.");
+      if (!Number.isInteger(cols) || cols < 10 || cols > 500) throw new Error("Columns must be between 10 and 500.");
+      const payload = { command: command, args: args, rows: rows, cols: cols };
       if (cwd) payload.cwd = cwd;
       const result = await call("tool_call", { name: "terminal_start", arguments: payload });
       notify("Session started · " + result.session_id);
       await renderTerminal();
       return;
     }
-    if (action === "terminal-read" || action === "terminal-send" || action === "terminal-stop" || action === "terminal-close") {
+    if (action === "terminal-read" || action === "terminal-send" || action === "terminal-resize" || action === "terminal-stop" || action === "terminal-close") {
       const session = target.closest("[data-terminal-session]");
       if (!session) return;
       const id = session.dataset.terminalSession;
@@ -377,6 +383,13 @@ content.addEventListener("click", async function (event) {
         const input = q("#terminal-input-" + id);
         const result = await call("tool_call", { name: "terminal_send_input", arguments: { session_id: id, input: input ? input.value : "" } });
         notify("Sent " + result.sent_bytes + " byte(s).");
+        return;
+      }
+      if (action === "terminal-resize") {
+        const rows = Number(q("#terminal-rows-" + id).value);
+        const cols = Number(q("#terminal-cols-" + id).value);
+        const result = await call("tool_call", { name: "terminal_resize", arguments: { session_id: id, rows: rows, cols: cols } });
+        notify("PTY resized to " + result.cols + " × " + result.rows + ".");
         return;
       }
       if (action === "terminal-stop") {

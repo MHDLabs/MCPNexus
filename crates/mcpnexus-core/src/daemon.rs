@@ -143,6 +143,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
 
     drop(listener);
     drop(firefox_listener);
+    runtime.terminals.shutdown().await;
     let _ = fs::remove_file(&paths.socket_file);
     let _ = fs::remove_file(&paths.firefox_socket_file);
     info!(event = "daemon_stopped");
