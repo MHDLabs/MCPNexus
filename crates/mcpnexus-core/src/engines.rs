@@ -382,7 +382,7 @@ fn monitor_child(
 
 fn terminate_session(session: &TerminalSession) {
     if session.running.load(Ordering::Relaxed) {
-        let result = unsafe { libc::kill(session.pid as libc::pid_t, libc::SIGTERM) };
+        let result = unsafe { libc::kill(-(session.pid as libc::pid_t), libc::SIGTERM) };
         if result != 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(libc::ESRCH) {
