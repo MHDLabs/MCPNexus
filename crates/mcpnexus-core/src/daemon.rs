@@ -3,7 +3,7 @@ use crate::{
     firefox::FirefoxManager,
 };
 use serde_json::{Value, json};
-use std::{fs, io, sync::Arc, time::Duration};
+use std::{fs, io, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::{UnixListener, UnixStream},
@@ -24,6 +24,7 @@ struct Runtime {
     paths: AppPaths,
     registry: Arc<Mutex<ToolRegistry>>,
     relay_state: Arc<RwLock<String>>,
+    paused: Arc<AtomicBool>,
     terminals: crate::engines::TerminalManager,
     firefox: FirefoxManager,
     shutdown: watch::Sender<bool>,
@@ -69,6 +70,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
         terminals: crate::engines::TerminalManager::default(),
         firefox: FirefoxManager::default(),
         relay_state: Arc::new(RwLock::new("not_configured".into())),
+        paused: Arc::new(AtomicBool::new(false)),
         config: Mutex::new(config),
         paths: paths.clone(),
         shutdown: shutdown.clone(),
@@ -82,6 +84,7 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
                 relay_runtime.terminals.clone(),
                 relay_runtime.firefox.clone(),
                 relay_runtime.relay_state.clone(),
+                relay_runtime.paused.clone(),
             )
             .await;
         });
@@ -302,6 +305,7 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                     "version": crate::VERSION,
                     "socket": runtime.paths.socket_file,
                     "relay": relay,
+                    "paused": runtime.paused.load(Ordering::Relaxed),
                     "firefox": firefox,
                     "security_mode": security_mode,
                     "mcp": "dispatcher_ready",
@@ -362,6 +366,16 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
                 }),
             )
         }
+        IpcAction::Pause => {
+            runtime.paused.store(true, Ordering::Relaxed);
+            info!(event = "daemon_paused");
+            IpcResponse::success(id, json!({"service":"paused","paused":true}))
+        }
+        IpcAction::Resume => {
+            runtime.paused.store(false, Ordering::Relaxed);
+            info!(event = "daemon_resumed");
+            IpcResponse::success(id, json!({"service":"running","paused":false}))
+        }
         IpcAction::Shutdown => {
             let _ = runtime.shutdown.send(true);
             IpcResponse::success(id, json!({"service":"stopping"}))
@@ -387,6 +401,9 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
             }
         }
         IpcAction::ToolCall { name, arguments } => {
+            if runtime.paused.load(Ordering::Relaxed) {
+                return IpcResponse::failure(id, "MCPNexus is paused; resume the service before invoking tools");
+            }
             let definition = {
                 let registry = runtime.registry.lock().await;
                 registry.get(&name)

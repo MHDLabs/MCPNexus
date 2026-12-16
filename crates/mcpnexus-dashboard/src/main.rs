@@ -89,6 +89,16 @@ async fn daemon_restart() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn daemon_pause() -> Result<String, String> {
+    run_cli(&["pause"]).await
+}
+
+#[tauri::command]
+async fn daemon_resume() -> Result<String, String> {
+    run_cli(&["resume"]).await
+}
+
+#[tauri::command]
 async fn security_set_mode(mode: String) -> Result<Value, String> {
     let mode = match mode.as_str() {
         "restricted" => SecurityMode::Restricted,
@@ -177,6 +187,8 @@ fn main() {
             daemon_start,
             daemon_stop,
             daemon_restart,
+            daemon_pause,
+            daemon_resume,
             get_config,
             security_set_mode,
             cloudflare_configure,
@@ -187,12 +199,12 @@ fn main() {
         ])
         .setup(|app| {
             let open = MenuItem::with_id(app, "open", "Open Dashboard", true, None::<&str>)?;
-            let start = MenuItem::with_id(app, "start", "Start Runtime", true, None::<&str>)?;
-            let stop = MenuItem::with_id(app, "stop", "Stop Runtime", true, None::<&str>)?;
+            let pause = MenuItem::with_id(app, "pause", "Pause Service", true, None::<&str>)?;
+            let resume = MenuItem::with_id(app, "resume", "Resume Service", true, None::<&str>)?;
             let restart = MenuItem::with_id(app, "restart", "Restart Runtime", true, None::<&str>)?;
             let logs = MenuItem::with_id(app, "logs", "View Logs", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Dashboard", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &start, &stop, &restart, &logs, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &pause, &resume, &restart, &logs, &quit])?;
             let icon = app
                 .default_window_icon()
                 .cloned()
@@ -210,10 +222,10 @@ fn main() {
                             }
                         }
                     }
-                    "start" | "stop" | "restart" => {
+                    "pause" | "resume" | "restart" => {
                         let action = match event.id.as_ref() {
-                            "start" => "start",
-                            "stop" => "stop",
+                            "pause" => "pause",
+                            "resume" => "resume",
                             _ => "restart",
                         };
                         let _ = std::process::Command::new("mhd-mcp").arg(action).spawn();

@@ -27,6 +27,8 @@ enum Commands {
     Daemon,
     Stop,
     Restart,
+    Pause,
+    Resume,
     Status,
     Logs {
         #[arg(long)]
@@ -111,6 +113,8 @@ async fn main() -> Result<()> {
         Commands::Daemon => run_daemon().await.context("daemon stopped with an error")?,
         Commands::Start => start(&paths).await?,
         Commands::Stop => stop(&paths).await?,
+        Commands::Pause => print_response(&paths, IpcAction::Pause).await?,
+        Commands::Resume => print_response(&paths, IpcAction::Resume).await?,
         Commands::Restart => {
             stop(&paths).await?;
             start(&paths).await?;

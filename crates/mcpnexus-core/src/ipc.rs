@@ -17,6 +17,8 @@ pub struct IpcRequest {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum IpcAction {
     Status,
+    Pause,
+    Resume,
     Shutdown,
     Logs { lines: usize },
     ToolsList,

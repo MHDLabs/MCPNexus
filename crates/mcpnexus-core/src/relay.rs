@@ -1,7 +1,7 @@
 use crate::{AppConfig, ToolRegistry, engines::TerminalManager, mcp};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use tokio::sync::{Mutex, RwLock, Semaphore, mpsc};
 use tokio_tungstenite::{
     connect_async,
@@ -17,6 +17,7 @@ pub async fn run_relay_loop(
     terminals: TerminalManager,
     firefox: crate::firefox::FirefoxManager,
     state: Arc<RwLock<String>>,
+    paused: Arc<AtomicBool>,
 ) {
     let Some(token) = config
         .cloudflare
@@ -56,6 +57,7 @@ pub async fn run_relay_loop(
             terminals.clone(),
             firefox.clone(),
             state.clone(),
+            paused.clone(),
             request_timeout,
         )
         .await
@@ -66,6 +68,18 @@ pub async fn run_relay_loop(
         *state.write().await = "offline".into();
         tokio::time::sleep(Duration::from_secs(backoff)).await;
         backoff = (backoff * 2).min(30);
+    }
+}
+
+fn paused_error_response(id: &Value) -> Value {
+    if id.is_null() {
+        Value::Null
+    } else {
+        json!({
+            "jsonrpc":"2.0",
+            "id":id,
+            "error":{"code":-32004,"message":"Local MCPNexus service is paused"}
+        })
     }
 }
 
@@ -97,6 +111,7 @@ async fn connect_and_serve(
     terminals: TerminalManager,
     firefox: crate::firefox::FirefoxManager,
     state: Arc<RwLock<String>>,
+    paused: Arc<AtomicBool>,
     request_timeout: Duration,
 ) -> Result<(), String> {
     let mut request = url
@@ -159,6 +174,7 @@ async fn connect_and_serve(
                         let terminals = terminals.clone();
                         let firefox = firefox.clone();
                         let sender = sender.clone();
+                        let paused = paused.clone();
                         let permit = concurrency.clone().try_acquire_owned();
                         let Ok(permit) = permit else {
                             let id = payload.get("id").cloned().unwrap_or(Value::Null);
@@ -180,19 +196,23 @@ async fn connect_and_serve(
                             let _permit = permit;
                             let snapshot = registry.lock().await.clone();
                             let rpc_id = payload.get("id").cloned().unwrap_or(Value::Null);
-                            let response = match tokio::time::timeout(
-                                request_timeout,
-                                mcp::handle(payload, &snapshot, &terminals, &firefox),
-                            )
-                            .await
-                            {
-                                Ok(response) => response.unwrap_or(Value::Null),
-                                Err(_) if rpc_id.is_null() => Value::Null,
-                                Err(_) => json!({
-                                    "jsonrpc":"2.0",
-                                    "id":rpc_id,
-                                    "error":{"code":-32002,"message":"Local tool request timed out"}
-                                }),
+                            let response = if paused.load(Ordering::Relaxed) {
+                                paused_error_response(&rpc_id)
+                            } else {
+                                match tokio::time::timeout(
+                                    request_timeout,
+                                    mcp::handle(payload, &snapshot, &terminals, &firefox),
+                                )
+                                .await
+                                {
+                                    Ok(response) => response.unwrap_or(Value::Null),
+                                    Err(_) if rpc_id.is_null() => Value::Null,
+                                    Err(_) => json!({
+                                        "jsonrpc":"2.0",
+                                        "id":rpc_id,
+                                        "error":{"code":-32002,"message":"Local tool request timed out"}
+                                    }),
+                                }
                             };
                             let response_frame = json!({
                                 "type":"response",
@@ -238,6 +258,18 @@ mod tests {
         assert!(websocket_url("http://example.workers.dev").is_err());
         assert!(websocket_url("https://").is_err());
         assert!(websocket_url("https://example.workers.dev?token=x").is_err());
+    }
+
+    #[test]
+    fn paused_service_rejects_requests_with_a_correlated_error() {
+        let response = paused_error_response(&json!("request-7"));
+        assert_eq!(response["id"], "request-7");
+        assert_eq!(response["error"]["code"], -32004);
+    }
+
+    #[test]
+    fn paused_service_does_not_reply_to_notifications() {
+        assert!(paused_error_response(&Value::Null).is_null());
     }
 
     #[test]
