@@ -16,6 +16,7 @@ MCPNexus runs tools with the permissions of the logged-in local user. A cloud MC
 - The Worker caps in-flight dispatches at 64; the local bridge caps tool execution concurrency at 32.
 - Pending requests are resolved on relay disconnect and have a bounded timeout.
 - Command output, text file operations and terminal session buffers have explicit size limits.
+- Daemon pause/resume blocks local IPC tool invocation and remote MCP tools/call execution without tearing down the management daemon or relay connection.
 
 ## Important limitations before production use
 

@@ -139,3 +139,14 @@ Resolve these when the corresponding phase begins; do not freeze details prematu
 - SwayFX support matrix for input protocols and screen capture.
 - Firefox extension packaging and installation approach.
 - Arch package format and release workflow.
+
+
+## ADR-013 — Shared daemon pause/resume
+
+**Status: Accepted**
+
+The daemon exposes pause and resume through the same local IPC used by the CLI and Tauri dashboard. While paused, local ToolCall requests and remote MCP tools/call requests are rejected; management, status and relay health remain available.
+
+**Reason:** Users need a reversible service-control action that stops computer operations without disconnecting the management plane or requiring a daemon restart.
+
+**Consequence:** Pause is daemon state, not a UI-only switch. The CLI, dashboard and relay must all reflect the same state and return an explicit paused error for tool calls.
