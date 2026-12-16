@@ -193,7 +193,7 @@ Implemented:
 
 Remaining release gates:
 1. Green full CI for the exact release commit, including Arch package build.
-2. PTY-backed terminal sessions and corresponding tests.
+2. Green CI for PTY-backed terminal session tests, including input/output, controlling-TTY detection, resize and cleanup.
 3. Automated relay pause/concurrency/disconnect coverage and a deployed end-to-end MCP client test.
 4. Real Firefox extension/session validation.
 5. Real SwayFX, Wayland input, grim screenshot and AT-SPI2 validation.
