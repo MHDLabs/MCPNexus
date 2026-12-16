@@ -4,7 +4,7 @@
 
 The product scope is approved. Implementation continues on `main`: Rust workspace, Core/daemon/IPC, Tool Registry, Clap CLI, Linux system/filesystem/process/terminal engines, Sway integration, AT-SPI2, Firefox Native Messaging, Cloudflare relay, MCP dispatcher and Tauri dashboard are present in source. GitHub Actions is the only permitted environment for builds, tests, lint and package validation. Do not access the user's Home/Arch machine, its files, shell, SSH or remote desktop without separate explicit permission. Real target-session tests on Arch + SwayFX remain pending and must be reported as such.
 
-The target for the first implementation is Arch Linux + SwayFX + Wayland + Firefox. Follow the [Implementation Plan](IMPLEMENTATION-PLAN.md) and [Roadmap](ROADMAP.md).
+The target for the first implementation is Arch Linux + SwayFX + Wayland + Firefox. All Node.js tooling is pinned to Node.js 24.x by the repository `.nvmrc` and `.node-version` files; the Cloudflare package enforces the same major version. GitHub Actions uses Node-24-compatible first-party actions. Follow the [Implementation Plan](IMPLEMENTATION-PLAN.md) and [Roadmap](ROADMAP.md).
 
 ## 2. Component boundaries
 
@@ -73,7 +73,7 @@ Run every build, test, lint and package validation in GitHub Actions. A test ski
 
 ## 7. Documentation updates
 
-Update the relevant documentation with each behavior change: FEATURES, ARCHITECTURE, CLI, DASHBOARD, CLOUD-RELAY, PLATFORM, ROADMAP and DECISIONS. Keep both README files aligned with the actual implementation state.
+Update the relevant documentation with each behavior change: FEATURES, ARCHITECTURE, CLI, DASHBOARD, CLOUD-RELAY, PLATFORM, ROADMAP and DECISIONS. Keep `README.md` aligned with the actual implementation state. Repository documentation is maintained in English only.
 
 ## 8. Implementation discipline
 

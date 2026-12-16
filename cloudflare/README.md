@@ -1,5 +1,13 @@
 # MCPNexus Cloudflare Relay
 
+## Requirements
+
+- Node.js 24.x (the repository pins this in `.nvmrc` and `.node-version`).
+- npm bundled with Node.js 24.
+- Wrangler authentication in the user's own Cloudflare account.
+
+From the repository root, activate the pinned runtime with `nvm use` (or your version manager's equivalent), then run `npm ci` from `cloudflare/`.
+
 This Worker and Durable Object are deployed into **your own Cloudflare account**. MHDLabs does not host a shared relay, account, or VPS.
 
 ## Deploy through MCPNexus

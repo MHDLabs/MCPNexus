@@ -8,9 +8,9 @@ MCPNexus connects cloud-based AI agents to a user's real computer. AI reasoning 
 
 ## Project status
 
-**Scope approved — implementation in progress.**
+**Approved MVP — implementation and release validation in progress.**
 
-The shared Rust Core, daemon/IPC, Tool Registry, CLI, initial Linux engines, Sway integration, Cloudflare Worker/relay bridge, MCP JSON-RPC dispatcher and first Tauri 2 dashboard are implemented. The dashboard shares the daemon's IPC and registry, includes a system tray, and supports tool management, Cloudflare setup/deploy/status, logs and configuration views. GitHub Actions is configured to check Rust formatting/tests/Clippy, Worker type safety and request tests, then run full workspace checks and a real PKGBUILD build in an Arch container. Release artifacts are accepted only after the complete workflow is green. The Firefox WebExtension/Native Messaging bridge, AT-SPI2 semantic tools and ydotool scrolling path are implemented and covered by protocol/unit, compile and JavaScript syntax checks. Remote-control mutation tools are restricted by default; enabling trusted mode requires explicit local confirmation. The actual SwayFX desktop/tray session, a real Firefox session, and a deployed end-to-end Cloudflare/MCP client workflow are not yet verified. Separate daemon and MCP-client credentials are now used by the relay. Per-client identity/revocation, per-tool authorization and target-session accessibility verification remain release-gate work.
+The shared Rust Core, daemon/IPC, Tool Registry, CLI, Linux capability engines, Sway integration, Cloudflare Worker/relay bridge, MCP JSON-RPC dispatcher and Tauri 2 dashboard are implemented in source. The dashboard shares the daemon's IPC and registry, includes a system tray, and supports tool management, Cloudflare setup/deploy/status, logs and configuration views. GitHub Actions is configured to check Rust formatting/tests/Clippy, Worker type safety and request tests, then run full workspace checks and a real PKGBUILD build in an Arch container. Release artifacts are accepted only after the complete workflow is green. The Firefox WebExtension/Native Messaging bridge, AT-SPI2 semantic tools and ydotool scrolling path are implemented and covered by protocol/unit, compile and JavaScript syntax checks. Remote-control mutation tools are restricted by default; enabling trusted mode requires explicit local confirmation. The actual SwayFX desktop/tray session, a real Firefox session, and a deployed end-to-end Cloudflare/MCP client workflow are not yet verified. These target-machine checks are intentionally reserved for the maintainer; automated build and test validation runs in GitHub Actions only. Separate daemon and MCP-client credentials are now used by the relay. Per-client identity/revocation, per-tool authorization and target-session accessibility verification remain release-gate work.
 
 ## Product direction
 
@@ -86,7 +86,10 @@ The full approved scope and delivery criteria are in [Implementation Plan](docs/
 - [Security and Production Readiness](docs/SECURITY.md)
 - [Architecture decisions](docs/DECISIONS.md)
 - [Contributing](CONTRIBUTING.md)
-- [Persian README](README-fa.md)
+
+## Development runtime
+
+All Node.js tooling in this repository uses Node.js **24.x**. The pinned version is recorded in `.nvmrc` and `.node-version`; the Cloudflare package rejects other major versions through its `engines` declaration. GitHub Actions uses Node.js 24 and Node-24-compatible action releases.
 
 ## License
 
