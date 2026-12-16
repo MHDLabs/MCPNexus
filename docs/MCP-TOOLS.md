@@ -116,3 +116,17 @@ The daemon detects AT-SPI2 bus availability at startup. If unavailable, semantic
 - Named persistent MCP client sessions. The current Streamable HTTP endpoint is stateless and reports relay health/in-flight requests only.
 
 Do not infer that a page or capability exists because it appears in the product roadmap or dashboard navigation.
+
+
+## PTY-backed terminal sessions
+
+The terminal engine uses a Linux pseudo-terminal (PTY), not independent stdin/stdout pipes.
+
+- \`terminal_start\` creates a controlling terminal and accepts optional \`rows\` and \`cols\` values (defaults: 24 × 100).
+- \`terminal_send_input\` writes to the PTY master.
+- \`terminal_read\` drains bounded terminal output.
+- \`terminal_resize\` applies a new window size and notifies the foreground process group.
+- \`terminal_stop\` and \`terminal_close\` signal the session process group.
+- Daemon shutdown requests termination of all managed terminal sessions.
+
+Rows are limited to 5–200 and columns to 10–500. Sessions run with the local user's permissions; they are not a privilege boundary.
