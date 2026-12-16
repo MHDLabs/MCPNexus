@@ -82,9 +82,11 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
         paths: paths.clone(),
         shutdown: shutdown.clone(),
     });
-    if relay_config.cloudflare.endpoint.is_some() && relay_config.cloudflare.relay_token.is_some() {
+    let relay_task = if relay_config.cloudflare.endpoint.is_some()
+        && relay_config.cloudflare.relay_token.is_some()
+    {
         let relay_runtime = runtime.clone();
-        tokio::spawn(async move {
+        Some(tokio::spawn(async move {
             crate::relay::run_relay_loop(
                 relay_config,
                 relay_runtime.registry.clone(),
@@ -94,8 +96,10 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
                 relay_runtime.paused.clone(),
             )
             .await;
-        });
-    }
+        }))
+    } else {
+        None
+    };
     info!(event = "daemon_started", socket = %paths.socket_file.display(), version = crate::VERSION);
 
     let mut stop = shutdown.subscribe();
@@ -143,6 +147,10 @@ pub async fn run_daemon() -> Result<(), DaemonError> {
 
     drop(listener);
     drop(firefox_listener);
+    if let Some(relay_task) = relay_task {
+        relay_task.abort();
+        let _ = relay_task.await;
+    }
     runtime.terminals.shutdown().await;
     let _ = fs::remove_file(&paths.socket_file);
     let _ = fs::remove_file(&paths.firefox_socket_file);
