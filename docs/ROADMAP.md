@@ -69,21 +69,20 @@ Remaining:
 
 ## Milestone 3 — Filesystem, terminal, process and system engines
 
-**Status: Initial engines implemented; terminal PTY remains open.**
+**Status: PTY-backed implementation in source; CI verification pending.**
 
 Implemented:
 - Filesystem list/read/write/name search/delete with bounded text operations.
 - Linux process listing, inspection and graceful SIGTERM.
 - Host/system information, CPU and memory metrics, load averages, systemd service listing and supported service actions.
 - One-shot process execution without shell interpolation, with timeout and output limits.
-- Managed process sessions with stdin/stdout/stderr pipes, bounded output, session listing, input, stop and close.
-
-Important limitation:
-- Managed sessions currently use standard process pipes. They are not a full pseudo-terminal (PTY): terminal emulation, interactive shell job control, terminal resize and TTY-dependent programs are not guaranteed. A real PTY-backed session manager is a remaining implementation gate before describing this as a full interactive terminal.
+- Managed Linux PTY sessions with real controlling terminals, TTY detection, terminal line discipline, bounded output, session listing, input, process-group termination and window-size changes.
+- Session cleanup on daemon shutdown and relay task cancellation before the daemon removes its sockets.
 
 Remaining:
-- Implement and test PTY lifecycle, output, input, resize and child termination.
-- Add stress tests for output limits and session cleanup.
+- Pass Rust tests and Clippy on the current main commit.
+- Add stress tests for output limits, process-group shutdown and session cleanup.
+- Validate interactive shell behavior and resize notifications on the target Arch installation.
 
 ## Milestone 4 — SwayFX desktop and accessibility
 

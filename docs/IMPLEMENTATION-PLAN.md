@@ -33,7 +33,7 @@ Owns configuration, daemon lifecycle, IPC, component state, Tool Registry, dispa
 - Accessibility: AT-SPI2 tree inspection and semantic interaction where supported.
 - Firefox: WebExtension plus Rust Native Messaging host, operating on the real user session.
 - Filesystem: list, read, write, search and delete.
-- Terminal: one-shot command execution and managed interactive sessions.
+- Terminal: one-shot command execution and managed Linux PTY sessions with TTY semantics, input, output, resize and process-group lifecycle controls.
 - Processes: list, inspect and terminate.
 - System: host information, resource metrics, service inspection and supported service actions.
 

@@ -7,7 +7,7 @@ This document describes the approved product capabilities and their current stat
 | Area | Source implementation | Automated validation | Real-session validation |
 | --- | --- | --- | --- |
 | Rust Core, daemon, IPC and CLI | Implemented, including pause/resume | Prior CI passed; latest-main formatting/test/build gate pending | Pending on target machine |
-| Filesystem, process, terminal and system tools | Implemented; terminal sessions use process pipes, not a full PTY | Rust tests exist; latest-main CI gate pending | Permission/behavior checks pending; PTY remains an implementation gate |
+| Filesystem, process, terminal and system tools | PTY-backed interactive sessions with resize and process-group termination implemented in source | Latest-main Rust tests/Clippy pending; PTY-specific CI test added | Target Arch TTY/resize behavior pending |
 | Sway / Wayland desktop | Implemented with capability detection | Rust tests and Arch build | SwayFX/Wayland interaction pending |
 | AT-SPI2 | Tree, info, actions, focus and text operations implemented | Rust compile/tests | Real accessible application session pending |
 | Firefox | Extension, Native Messaging host and correlated browser tools implemented | Bridge tests and JS syntax checks | Real Firefox profile test pending |
@@ -106,14 +106,15 @@ Schemas must define paths, encoding, output limits and error conditions.
 | Tool | Intended behavior |
 | --- | --- |
 | `terminal_execute_command` | Execute one program without a shell |
-| `terminal_start` | Start a managed interactive session |
-| `terminal_read` | Read and drain buffered output |
-| `terminal_send_input` | Send text to a session |
-| `terminal_stop` | Request graceful termination |
-| `terminal_list` | List managed sessions |
-| `terminal_close` | Close and remove a session |
+| `terminal_start` | Start a managed Linux PTY session with configurable initial rows/columns |
+| `terminal_read` | Read and drain buffered PTY output |
+| `terminal_send_input` | Send terminal bytes, including newline and control characters |
+| `terminal_resize` | Change PTY rows/columns and trigger terminal resize notification |
+| `terminal_stop` | Request graceful termination of the session process group |
+| `terminal_list` | List managed PTY sessions |
+| `terminal_close` | Stop and remove a managed session |
 
-One-shot execution has a configurable timeout bounded to 100–120,000 ms and per-stream output capped at 1 MiB. Managed sessions buffer at most 1 MiB and the daemon caps concurrent sessions at eight. Sessions require explicit read/stop/close lifecycle management.
+One-shot execution has a configurable timeout bounded to 100–120,000 ms and output capped at 1 MiB per stream. Managed PTY sessions buffer at most 1 MiB, the daemon caps concurrent sessions at eight, and rows/columns are range-limited. Sessions run as the local user and are not sandboxed. The daemon closes sessions on shutdown.
 
 ## 9. Processes
 

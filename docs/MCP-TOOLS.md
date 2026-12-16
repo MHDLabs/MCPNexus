@@ -54,14 +54,15 @@ The kill operation rejects PID 1, the MCPNexus process and values outside the Li
 | Tool | Purpose |
 | --- | --- |
 | `terminal_execute_command` | Execute one program without invoking a shell and return bounded output. |
-| `terminal_start` | Start a managed interactive local command session. |
-| `terminal_read` | Read and drain buffered session output. |
-| `terminal_send_input` | Send text to a running session. |
-| `terminal_stop` | Request graceful termination of a session. |
+| `terminal_start` | Start a managed Linux PTY session with configurable rows/columns. |
+| `terminal_read` | Read and drain buffered PTY output. |
+| `terminal_send_input` | Send terminal bytes, including newline/control characters. |
+| `terminal_resize` | Resize the PTY and notify the foreground process group. |
+| `terminal_stop` | Request graceful termination of the session process group. |
 | `terminal_list` | List managed terminal sessions. |
 | `terminal_close` | Close and remove a managed session. |
 
-Terminal commands run as the local user. They are not sandboxed. Session output is bounded to 1 MiB and no more than eight interactive sessions may be open at once.
+Terminal commands run as the local user and are not sandboxed. Interactive sessions use real Linux PTYs with controlling-terminal semantics. Output is bounded to 1 MiB per session, no more than eight sessions may be open at once, and PTY rows/columns are range-limited. Closing the daemon terminates managed session process groups.
 
 ## Desktop / Sway / Wayland
 

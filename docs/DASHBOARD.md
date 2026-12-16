@@ -24,7 +24,7 @@ The visual treatment must remain legible on dark backgrounds and should degrade 
 - **Overview:** daemon, relay, Firefox and tool availability snapshot; recent log activity.
 - **Desktop Control:** Sway/Wayland capability diagnostics, screenshot, window listing and AT-SPI2 controls.
 - **Firefox:** native-host status, tab operations, page reading, element interaction and form filling.
-- **Terminal:** managed process sessions and buffered I/O.
+- **Terminal:** managed Linux PTY sessions with input, output, resize and process-group lifecycle.
 - **Cloudflare Relay:** Worker endpoint, health state and deployment action.
 - **Connections:** MCP status, relay health, Firefox bridge and the stateless-client visibility model.
 - **MCP Tools:** shared Registry search, availability, schema inspection, enable/disable and local invocation.
