@@ -6,16 +6,16 @@ This document describes the approved product capabilities and their current stat
 
 | Area | Source implementation | Automated validation | Real-session validation |
 | --- | --- | --- | --- |
-| Rust Core, daemon, IPC and CLI | Implemented | Ubuntu tests/Clippy and Arch workspace tests/build | Pending on target machine |
-| Filesystem, process, terminal and system tools | Implemented | Rust tests and lint | Permission/behavior checks on target machine pending |
+| Rust Core, daemon, IPC and CLI | Implemented, including pause/resume | Prior CI passed; latest-main formatting/test/build gate pending | Pending on target machine |
+| Filesystem, process, terminal and system tools | Implemented; terminal sessions use process pipes, not a full PTY | Rust tests exist; latest-main CI gate pending | Permission/behavior checks pending; PTY remains an implementation gate |
 | Sway / Wayland desktop | Implemented with capability detection | Rust tests and Arch build | SwayFX/Wayland interaction pending |
 | AT-SPI2 | Tree, info, actions, focus and text operations implemented | Rust compile/tests | Real accessible application session pending |
 | Firefox | Extension, Native Messaging host and correlated browser tools implemented | Bridge tests and JS syntax checks | Real Firefox profile test pending |
 | Cloudflare relay and MCP | Worker, Durable Object, outbound daemon bridge and dispatcher implemented | Worker tests/typecheck and Rust tests | Deployed Worker plus external MCP client test pending |
-| Tauri dashboard and tray | Implemented | Arch workspace build | Real graphical session/tray test pending |
+| Tauri dashboard and tray | Redesigned English liquid-glass UI; shared Core controls and pause/resume tray actions implemented in source | Dashboard/Firefox JavaScript syntax checks passed on the preceding UI commit; latest Rust/Arch gate pending | Real WebKit rendering, SwayFX and tray-host test pending |
 | Security | Restricted-by-default mode and local trusted-mode switch implemented | Config, registry and Rust tests | Threat review and per-client authorization still pending |
 
-The **restricted** policy blocks mutating actions, but read-only tools can still expose user-readable files, browser page contents and UI text. Treat the relay credential as sensitive.
+The **restricted** policy blocks the mutating tools in the current Registry deny-list. Read-only tools can still expose user-readable files, browser page contents and UI text. Pause mode is separate: it rejects all local tool invocations and remote tools/call requests until resumed. Treat the relay and MCP client credentials as sensitive.
 
 
 ## 1. Feature status vocabulary
@@ -158,7 +158,7 @@ The Tool Registry is the source of truth for MCP discovery, invocation and dashb
 
 ## 13. Implementation snapshot
 
-The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed interactive terminal sessions. Text file operations and terminal session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented. The Worker uses separate client and daemon credentials, validates modern MCP request headers and bounds body/concurrency/timeouts. Worker tests/typecheck and Rust tests cover local protocol behavior; deployed end-to-end interoperability remains pending. Arch Linux CI is configured to run workspace tests, Clippy, release builds and a real PKGBUILD package build; a fully green latest-main run is still required. Actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
+The current Registry includes Linux handlers for system information/resource usage, systemd service listing/actions, filesystem list/read/write/name search/delete, process list/inspection/SIGTERM, one-shot command execution and managed process sessions. Managed sessions currently use process pipes rather than a full PTY. Text file operations and session output are capped at 1 MiB. Initial Sway integration adds window listing/inspection/focus/resize, PNG screenshot capture, pointer movement, clicks, text entry and hotkeys through detected helpers (grim, ydotool, wtype). Scrolling is capability-gated on the installed ydotool wheel interface. AT-SPI2 source tools are implemented for bounded tree inspection, element details, actions, focus and text operations; live application behavior remains platform-dependent and unverified. The Cloudflare Worker, Durable Object request relay, outbound Rust WebSocket bridge and MCP JSON-RPC dispatcher are implemented. The Worker uses separate client and daemon credentials, validates modern MCP request headers and bounds body/concurrency/timeouts. Worker tests/typecheck and Rust tests cover local protocol behavior; deployed end-to-end interoperability remains pending. The local daemon can pause tool execution while keeping its management and relay status available. Arch Linux CI is configured to run workspace tests, Clippy, release builds and a real PKGBUILD package build; a fully green latest-main run is still required. Actual SwayFX runtime/helper permissions remain unverified. Firefox profile behavior and Tauri tray integration remain unverified.
 
 ## 14. Approved MVP delivery order
 

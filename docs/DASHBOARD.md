@@ -44,12 +44,12 @@ Closing the dashboard hides the window. Quitting the dashboard does not stop the
 
 ## Tray
 
-The tray currently exposes Open Dashboard, Start Runtime, Stop Runtime, Restart Runtime, View Logs and Quit Dashboard. The intended production menu is Open Dashboard, Pause Service, Resume Service, Restart Service, View Logs and Quit Dashboard. Pause/resume must be implemented in the Core before being presented as active tray actions.
+The tray exposes Open Dashboard, Pause Service, Resume Service, Restart Service, View Logs and Quit Dashboard. Pause/resume are backed by the daemon's shared IPC state and CLI commands. While paused, local and remote tool calls are rejected; management and connection health remain available.
 
 Tray visibility and interaction depend on a compatible Linux StatusNotifier/AppIndicator host. The Arch + SwayFX/Waybar session remains a required maintainer-side runtime check.
 
 ## Validation
 
-GitHub Actions checks JavaScript syntax and builds the Tauri application in the Arch container. Those checks do not prove visual correctness, WebKit rendering, accessibility, DPI behavior or tray-host compatibility on the target desktop.
+GitHub Actions checks JavaScript syntax and builds the Tauri application in the Arch container. The Cloudflare Worker toolchain is pinned to Node.js 24.x. Those checks do not prove visual correctness, WebKit rendering, accessibility, DPI behavior or tray-host compatibility on the target desktop.
 
 The maintainer must validate the dashboard in the real Arch + SwayFX session before calling the graphical experience release-ready.
