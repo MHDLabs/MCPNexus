@@ -162,7 +162,9 @@ impl TerminalManager {
             .ok_or_else(|| "missing string argument: input".to_owned())?;
         let session = self.get(id).await?;
         if input.len() > MAX_TERMINAL_INPUT_BYTES {
-            return Err(format!("terminal input exceeds {MAX_TERMINAL_INPUT_BYTES} bytes"));
+            return Err(format!(
+                "terminal input exceeds {MAX_TERMINAL_INPUT_BYTES} bytes"
+            ));
         }
         if !session.running.load(Ordering::Relaxed) {
             return Err("terminal session is not running".to_owned());
@@ -405,7 +407,10 @@ fn signal_session_group(session: &TerminalSession, signal: libc::c_int) -> Resul
     if error.raw_os_error() == Some(libc::ESRCH) {
         Ok(())
     } else {
-        Err(format!("cannot signal terminal process group {}: {error}", session.pid))
+        Err(format!(
+            "cannot signal terminal process group {}: {error}",
+            session.pid
+        ))
     }
 }
 
@@ -1048,5 +1053,4 @@ mod tests {
             .await
             .unwrap();
     }
-
 }
