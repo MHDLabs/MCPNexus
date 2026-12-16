@@ -11,7 +11,7 @@ use std::{
     process::{Child, Command as StdCommand, Stdio},
     sync::{
         Arc, Mutex as StdMutex,
-        atomic::{AtomicBool, AtomicU16, Ordering},
+        atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -33,6 +33,7 @@ struct TerminalSession {
     writer: StdMutex<File>,
     master: StdMutex<File>,
     output: Arc<StdMutex<VecDeque<u8>>>,
+    dropped_output_bytes: Arc<AtomicU64>,
     exit_status: Arc<StdMutex<Option<i32>>>,
     running: Arc<AtomicBool>,
     rows: AtomicU16,
@@ -108,10 +109,11 @@ impl TerminalManager {
         let writer = master.try_clone().map_err(|error| error.to_string())?;
         let reader = master.try_clone().map_err(|error| error.to_string())?;
         let output = Arc::new(StdMutex::new(VecDeque::new()));
+        let dropped_output_bytes = Arc::new(AtomicU64::new(0));
         let exit_status = Arc::new(StdMutex::new(None));
         let running = Arc::new(AtomicBool::new(true));
 
-        pump_pty_output(reader, output.clone());
+        pump_pty_output(reader, output.clone(), dropped_output_bytes.clone());
         monitor_child(child, exit_status.clone(), running.clone());
 
         let id = Uuid::new_v4().to_string();
@@ -120,6 +122,7 @@ impl TerminalManager {
             writer: StdMutex::new(writer),
             master: StdMutex::new(master),
             output,
+            dropped_output_bytes,
             exit_status,
             running,
             rows: AtomicU16::new(rows),
@@ -145,12 +148,15 @@ impl TerminalManager {
         };
         let exit = *lock_std(&session.exit_status);
         let running = session.running.load(Ordering::Relaxed);
+        let dropped_output_bytes = session.dropped_output_bytes.load(Ordering::Relaxed);
         Ok(json!({
             "session_id":id,
             "output":String::from_utf8_lossy(&bytes),
             "running":running,
             "exit_code":exit,
             "pty":true,
+            "output_truncated":dropped_output_bytes > 0,
+            "dropped_output_bytes":dropped_output_bytes,
         }))
     }
 
@@ -221,6 +227,8 @@ impl TerminalManager {
                 "running":running,
                 "exit_code":exit,
                 "pty":true,
+                "output_truncated":session.dropped_output_bytes.load(Ordering::Relaxed) > 0,
+                "dropped_output_bytes":session.dropped_output_bytes.load(Ordering::Relaxed),
                 "rows":session.rows.load(Ordering::Relaxed),
                 "cols":session.cols.load(Ordering::Relaxed),
             }));
@@ -230,13 +238,18 @@ impl TerminalManager {
 
     pub async fn close(&self, args: &Value) -> Result<Value, String> {
         let id = required_string(args, "session_id")?;
-        let session = self
-            .sessions
-            .lock()
-            .await
-            .remove(id)
-            .ok_or_else(|| format!("unknown terminal session: {id}"))?;
+        let session = self.get(id).await?;
+        // Keep the session registered until its entire process group is terminated.
+        // If signalling fails, callers can still inspect or retry cleanup instead of
+        // losing the only handle to a potentially live process group.
         terminate_session(&session).await?;
+        let mut sessions = self.sessions.lock().await;
+        if sessions
+            .get(id)
+            .is_some_and(|registered| Arc::ptr_eq(registered, &session))
+        {
+            sessions.remove(id);
+        }
         Ok(json!({"session_id":id,"closed":true}))
     }
 
@@ -360,7 +373,11 @@ fn lock_std<T>(mutex: &StdMutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-fn pump_pty_output(mut reader: File, output: Arc<StdMutex<VecDeque<u8>>>) {
+fn pump_pty_output(
+    mut reader: File,
+    output: Arc<StdMutex<VecDeque<u8>>>,
+    dropped_output_bytes: Arc<AtomicU64>,
+) {
     std::thread::spawn(move || {
         let mut chunk = [0u8; 4096];
         loop {
@@ -370,8 +387,10 @@ fn pump_pty_output(mut reader: File, output: Arc<StdMutex<VecDeque<u8>>>) {
             };
             let mut buffer = lock_std(&output);
             buffer.extend(chunk[..count].iter().copied());
-            while buffer.len() > MAX_SESSION_BUFFER {
-                buffer.pop_front();
+            let overflow = buffer.len().saturating_sub(MAX_SESSION_BUFFER);
+            if overflow > 0 {
+                buffer.drain(..overflow);
+                dropped_output_bytes.fetch_add(overflow as u64, Ordering::Relaxed);
             }
         }
     });
@@ -1052,5 +1071,132 @@ mod tests {
             .close(&json!({"session_id":session_id}))
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn pty_output_buffer_is_bounded_and_reports_dropped_bytes() {
+        let manager = TerminalManager::default();
+        let started = manager
+            .start(&json!({
+                "command":"/bin/sh",
+                "args":["-c",r"head -c 2097152 /dev/zero | tr '\\000' x; printf 'END_MCPNEXUS'"]
+            }))
+            .await
+            .unwrap();
+        let session_id = started["session_id"].as_str().unwrap();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(8);
+        let mut captured = String::new();
+        let mut max_read = 0usize;
+        loop {
+            let result = manager
+                .read(&json!({"session_id":session_id}))
+                .await
+                .unwrap();
+            let output = result["output"].as_str().unwrap_or_default();
+            max_read = max_read.max(output.len());
+            captured.push_str(output);
+            if captured.ends_with("END_MCPNEXUS") {
+                break;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "PTY output did not reach its final marker"
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+
+        let listed = manager.list().await;
+        let session = listed["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["session_id"].as_str() == Some(session_id))
+            .unwrap();
+        assert!(max_read <= MAX_SESSION_BUFFER);
+        assert!(session["output_truncated"].as_bool().unwrap_or(false));
+        assert!(session["dropped_output_bytes"].as_u64().unwrap_or(0) > 0);
+        assert!(captured.ends_with("END_MCPNEXUS"));
+
+        manager
+            .close(&json!({"session_id":session_id}))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn close_kills_descendants_even_after_the_leader_exits() {
+        let directory = tempfile::tempdir().unwrap();
+        let marker = directory.path().join("orphan-survived");
+        let script = format!(
+            "(trap '' TERM; sleep 1; printf leaked > '{}') & wait",
+            marker.display()
+        );
+        let manager = TerminalManager::default();
+        let started = manager
+            .start(&json!({"command":"/bin/sh","args":["-c",script]}))
+            .await
+            .unwrap();
+        let session_id = started["session_id"].as_str().unwrap();
+
+        manager
+            .close(&json!({"session_id":session_id}))
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(1_200)).await;
+        assert!(
+            !marker.exists(),
+            "a descendant outlived its terminal process group"
+        );
+        assert_eq!(
+            manager.list().await["sessions"].as_array().unwrap().len(),
+            0
+        );
+    }
+
+    #[tokio::test]
+    async fn shutdown_kills_all_managed_process_groups_and_clears_sessions() {
+        let directory = tempfile::tempdir().unwrap();
+        let marker = directory.path().join("shutdown-orphan-survived");
+        let script = format!(
+            "(trap '' TERM; sleep 1; printf leaked > '{}') & wait",
+            marker.display()
+        );
+        let manager = TerminalManager::default();
+        for _ in 0..3 {
+            manager
+                .start(&json!({"command":"/bin/sh","args":["-c",script]}))
+                .await
+                .unwrap();
+        }
+
+        manager.shutdown().await;
+        tokio::time::sleep(Duration::from_millis(1_200)).await;
+        assert!(
+            !marker.exists(),
+            "a descendant survived terminal manager shutdown"
+        );
+        assert_eq!(
+            manager.list().await["sessions"].as_array().unwrap().len(),
+            0
+        );
+    }
+
+    #[tokio::test]
+    async fn repeated_terminal_lifecycles_leave_no_registered_sessions() {
+        let manager = TerminalManager::default();
+        for _ in 0..16 {
+            let started = manager
+                .start(&json!({"command":"/bin/sh","args":["-c","sleep 30"]}))
+                .await
+                .unwrap();
+            manager
+                .close(&json!({"session_id":started["session_id"]}))
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            manager.list().await["sessions"].as_array().unwrap().len(),
+            0
+        );
     }
 }
