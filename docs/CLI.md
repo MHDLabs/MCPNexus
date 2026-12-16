@@ -12,7 +12,7 @@ The current executable name is **mhd-mcp**. The Tauri GUI is shipped as the sepa
 
 ## 3. Command groups
 
-Lifecycle, status, logs, configuration display, tools list/info/enable/disable/call, Cloudflare setup/status/deploy/client-token, MCP status/clients and dashboard launch have source implementations. Tool calls dispatch through the daemon's shared Tool Registry. Cloudflare deploy requires Node.js/npm and a user-authenticated Wrangler installation. The `cloudflare client-token` command explicitly reveals only the remote MCP client credential; the daemon relay credential is never printed.
+Lifecycle (including pause/resume), status, logs, configuration display, tools list/info/enable/disable/call, Cloudflare setup/status/deploy/client-token, MCP status/clients and dashboard launch have source implementations. Tool calls dispatch through the daemon's shared Tool Registry. Cloudflare deploy requires Node.js/npm and a user-authenticated Wrangler installation. The `cloudflare client-token` command explicitly reveals only the remote MCP client credential; the daemon relay credential is never printed.
 
 | Command | Purpose |
 | --- | --- |
@@ -20,6 +20,8 @@ Lifecycle, status, logs, configuration display, tools list/info/enable/disable/c
 | daemon | Run the Core in foreground daemon mode |
 | stop | Stop the running daemon |
 | restart | Restart the daemon |
+| pause | Pause local and remote tool execution while keeping management and relay health available |
+| resume | Resume tool execution |
 | status | Show Core, engine, and relay status |
 | logs | Show recent logs |
 | logs --follow | Stream new log entries |
@@ -57,6 +59,8 @@ Runs the Core in the foreground for service managers, containers, debugging, or 
 
 - Stop requests a graceful shutdown.
 - Restart performs a controlled stop followed by a new start.
+- Pause keeps the daemon and outbound relay connected but rejects local tool calls and remote MCP tools/call requests with an explicit paused error. Status and management commands remain available.
+- Resume restores tool invocation without restarting the daemon.
 - Both commands report failure when the daemon cannot be reached or does not exit as expected.
 
 ### Status
@@ -137,6 +141,7 @@ The TUI is not implemented in the current release. The normal CLI remains useful
 A headless installation must be able to:
 
 - Start the daemon.
+- Pause and resume tool execution without stopping the daemon.
 - Provision and inspect the relay.
 - Inspect tools and their availability.
 - View logs and status.
@@ -144,6 +149,8 @@ A headless installation must be able to:
 - Stop and restart the service.
 
 No Tauri runtime, webview, display server, or mouse interaction may be required for these flows.
+
+The Cloudflare deployment helper requires Node.js 24.x and an authenticated Wrangler session in the user's own Cloudflare account.
 
 
 ## MCP commands
