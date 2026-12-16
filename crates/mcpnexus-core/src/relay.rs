@@ -51,22 +51,19 @@ pub async fn run_relay_loop(
             return;
         }
     };
-    let request_timeout = Duration::from_secs(config.request_timeout_seconds.clamp(1, 55));
+    let context = RelayContext {
+        registry,
+        terminals,
+        firefox,
+        state: state.clone(),
+        paused,
+        request_timeout: Duration::from_secs(config.request_timeout_seconds.clamp(1, 55)),
+    };
     let mut backoff = 1u64;
 
     loop {
         *state.write().await = "connecting".into();
-        match connect_and_serve(
-            &url,
-            &token,
-            registry.clone(),
-            terminals.clone(),
-            firefox.clone(),
-            state.clone(),
-            paused.clone(),
-            request_timeout,
-        )
-        .await
+        match connect_and_serve(&url, &token, context.clone()).await
         {
             Ok(()) => warn!(event = "relay_disconnected"),
             Err(error) => warn!(event = "relay_connection_error", error = %error),
@@ -110,16 +107,17 @@ fn websocket_url(endpoint: &str) -> Result<String, String> {
     })
 }
 
-async fn connect_and_serve(
-    url: &str,
-    token: &str,
+#[derive(Clone)]
+struct RelayContext {
     registry: Arc<Mutex<ToolRegistry>>,
     terminals: TerminalManager,
     firefox: crate::firefox::FirefoxManager,
     state: Arc<RwLock<String>>,
     paused: Arc<AtomicBool>,
     request_timeout: Duration,
-) -> Result<(), String> {
+}
+
+async fn connect_and_serve(url: &str, token: &str, context: RelayContext) -> Result<(), String> {
     let mut request = url
         .into_client_request()
         .map_err(|error| error.to_string())?;
@@ -130,7 +128,7 @@ async fn connect_and_serve(
         .await
         .map_err(|_| "relay WebSocket connection timed out after 15 seconds".to_owned())?
         .map_err(|error| error.to_string())?;
-    *state.write().await = "online".into();
+    *context.state.write().await = "online".into();
     info!(event = "relay_connected", endpoint = %url);
 
     let (mut sink, mut stream) = socket.split();
@@ -176,11 +174,12 @@ async fn connect_and_serve(
                             continue;
                         };
                         let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
-                        let registry = registry.clone();
-                        let terminals = terminals.clone();
-                        let firefox = firefox.clone();
+                        let registry = context.registry.clone();
+                        let terminals = context.terminals.clone();
+                        let firefox = context.firefox.clone();
                         let sender = sender.clone();
-                        let paused = paused.clone();
+                        let paused = context.paused.clone();
+                        let request_timeout = context.request_timeout;
                         let permit = concurrency.clone().try_acquire_owned();
                         let Ok(permit) = permit else {
                             let id = payload.get("id").cloned().unwrap_or(Value::Null);
