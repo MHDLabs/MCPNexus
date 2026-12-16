@@ -3,10 +3,16 @@ use std::{
     collections::{HashMap, VecDeque},
     fs,
     io::{self, Read, Write},
-    os::{fd::{AsRawFd, FromRawFd}, unix::process::CommandExt},
+    os::{
+        fd::{AsRawFd, FromRawFd},
+        unix::process::CommandExt,
+    },
     path::Path,
     process::{Child, Command as StdCommand, Stdio},
-    sync::{Arc, Mutex as StdMutex, atomic::{AtomicBool, Ordering}},
+    sync::{
+        Arc, Mutex as StdMutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 use tokio::process::Command;
@@ -69,9 +75,15 @@ impl TerminalManager {
         if let Some(cwd) = args.get("cwd").and_then(Value::as_str) {
             command.current_dir(cwd);
         }
-        command.stdin(Stdio::from(slave.try_clone().map_err(|error| error.to_string())?));
-        command.stdout(Stdio::from(slave.try_clone().map_err(|error| error.to_string())?));
-        command.stderr(Stdio::from(slave.try_clone().map_err(|error| error.to_string())?));
+        command.stdin(Stdio::from(
+            slave.try_clone().map_err(|error| error.to_string())?,
+        ));
+        command.stdout(Stdio::from(
+            slave.try_clone().map_err(|error| error.to_string())?,
+        ));
+        command.stderr(Stdio::from(
+            slave.try_clone().map_err(|error| error.to_string())?,
+        ));
 
         unsafe {
             command.pre_exec(move || {
@@ -246,7 +258,8 @@ fn bounded_terminal_dimension(
             .as_u64()
             .ok_or_else(|| format!("{key} must be a positive integer"))?,
     };
-    let value = u16::try_from(value).map_err(|_| format!("{key} is outside the supported range"))?;
+    let value =
+        u16::try_from(value).map_err(|_| format!("{key} is outside the supported range"))?;
     if !(minimum..=maximum).contains(&value) {
         return Err(format!("{key} must be between {minimum} and {maximum}"));
     }
@@ -257,31 +270,34 @@ unsafe extern "C" {
     fn posix_openpt(flags: libc::c_int) -> libc::c_int;
     fn grantpt(fd: libc::c_int) -> libc::c_int;
     fn unlockpt(fd: libc::c_int) -> libc::c_int;
-    fn ptsname_r(
-        fd: libc::c_int,
-        buffer: *mut libc::c_char,
-        length: libc::size_t,
-    ) -> libc::c_int;
+    fn ptsname_r(fd: libc::c_int, buffer: *mut libc::c_char, length: libc::size_t) -> libc::c_int;
 }
 
 fn open_pseudoterminal() -> Result<(File, File), String> {
-    let master_fd =
-        unsafe { posix_openpt(libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC) };
+    let master_fd = unsafe { posix_openpt(libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC) };
     if master_fd < 0 {
-        return Err(format!("cannot open PTY master: {}", io::Error::last_os_error()));
+        return Err(format!(
+            "cannot open PTY master: {}",
+            io::Error::last_os_error()
+        ));
     }
     let master = unsafe { File::from_raw_fd(master_fd) };
 
     if unsafe { grantpt(master_fd) } != 0 {
-        return Err(format!("cannot grant PTY slave: {}", io::Error::last_os_error()));
+        return Err(format!(
+            "cannot grant PTY slave: {}",
+            io::Error::last_os_error()
+        ));
     }
     if unsafe { unlockpt(master_fd) } != 0 {
-        return Err(format!("cannot unlock PTY slave: {}", io::Error::last_os_error()));
+        return Err(format!(
+            "cannot unlock PTY slave: {}",
+            io::Error::last_os_error()
+        ));
     }
 
     let mut slave_name = [0 as libc::c_char; 256];
-    let name_result =
-        unsafe { ptsname_r(master_fd, slave_name.as_mut_ptr(), slave_name.len()) };
+    let name_result = unsafe { ptsname_r(master_fd, slave_name.as_mut_ptr(), slave_name.len()) };
     if name_result != 0 {
         return Err(format!(
             "cannot resolve PTY slave path: {}",
@@ -295,7 +311,10 @@ fn open_pseudoterminal() -> Result<(File, File), String> {
         )
     };
     if slave_fd < 0 {
-        return Err(format!("cannot open PTY slave: {}", io::Error::last_os_error()));
+        return Err(format!(
+            "cannot open PTY slave: {}",
+            io::Error::last_os_error()
+        ));
     }
     let slave = unsafe { File::from_raw_fd(slave_fd) };
     Ok((master, slave))
