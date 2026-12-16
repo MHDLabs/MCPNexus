@@ -104,7 +104,7 @@ jobs:
           install -Dm755 target/release/mhd-mcp dist/mhd-mcp
           install -Dm755 target/release/mcpnexus-dashboard dist/mcpnexus-dashboard
           install -Dm644 packaging/arch/PKGBUILD dist/PKGBUILD
-          sha256sum dist/mhd-mcp dist/mcpnexus-dashboard dist/mcpnexus-*.pkg.tar.zst > dist/SHA256SUMS
+          (cd dist && sha256sum mhd-mcp mcpnexus-dashboard mcpnexus-*.pkg.tar.zst > SHA256SUMS)
       - name: Upload Arch release artifacts
         uses: actions/upload-artifact@v7
         with:
