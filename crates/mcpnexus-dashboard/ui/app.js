@@ -203,7 +203,7 @@ async function renderTerminal() {
       '<div class="data-row"><span>Process ID</span><strong>' + esc(session.pid) + '</strong></div><div class="actions">' + button("Read output", "terminal-read") + button("Stop process", "terminal-stop", "danger") + button("Close session", "terminal-close") + '</div>' +
       '<pre class="pre" id="terminal-output-' + id + '">Output is not loaded. Select Read output.</pre><div class="field"><label for="terminal-input-' + id + '">Send input</label><textarea class="textarea" id="terminal-input-' + id + '" rows="2" placeholder="Send input to the running PTY"></textarea></div>' +
       '<div class="split"><div class="field"><label for="terminal-rows-' + id + '">Rows</label><input id="terminal-rows-' + id + '" class="input" type="number" min="5" max="200" value="24"></div><div class="field"><label for="terminal-cols-' + id + '">Columns</label><input id="terminal-cols-' + id + '" class="input" type="number" min="10" max="500" value="100"></div></div>' +
-      '<div class="actions">' + button("Send input", "terminal-send", "primary") + button("Resize PTY", "terminal-resize") + '</div></article>';
+      '<div class="actions">' + button("Send input + Enter", "terminal-send", "primary") + button("Send Ctrl+C", "terminal-interrupt") + button("Resize PTY", "terminal-resize") + '</div></article>';
   }).join("");
   content.innerHTML = '<div class="page-stack"><div class="grid"><article class="card span-12"><h2 class="card-title">Start a managed process</h2><div class="split">' +
     '<div class="field"><label for="terminal-command">Program</label><input id="terminal-command" class="input" value="bash" autocomplete="off"></div>' +
@@ -369,7 +369,7 @@ content.addEventListener("click", async function (event) {
       await renderTerminal();
       return;
     }
-    if (action === "terminal-read" || action === "terminal-send" || action === "terminal-resize" || action === "terminal-stop" || action === "terminal-close") {
+    if (action === "terminal-read" || action === "terminal-send" || action === "terminal-interrupt" || action === "terminal-resize" || action === "terminal-stop" || action === "terminal-close") {
       const session = target.closest("[data-terminal-session]");
       if (!session) return;
       const id = session.dataset.terminalSession;
@@ -379,10 +379,14 @@ content.addEventListener("click", async function (event) {
         if (output) output.textContent = result.output || "(no new output)";
         return;
       }
-      if (action === "terminal-send") {
+      if (action === "terminal-send" || action === "terminal-interrupt") {
         const input = q("#terminal-input-" + id);
-        const result = await call("tool_call", { name: "terminal_send_input", arguments: { session_id: id, input: input ? input.value : "" } });
-        notify("Sent " + result.sent_bytes + " byte(s).");
+        const value = action === "terminal-interrupt"
+          ? "\u0003"
+          : (input ? (input.value.endsWith("\n") ? input.value : input.value + "\n") : "\n");
+        const result = await call("tool_call", { name: "terminal_send_input", arguments: { session_id: id, input: value } });
+        if (input && action === "terminal-send") input.value = "";
+        notify(action === "terminal-interrupt" ? "Sent Ctrl+C to the PTY." : "Sent " + result.sent_bytes + " byte(s), including Enter.");
         return;
       }
       if (action === "terminal-resize") {
