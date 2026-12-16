@@ -63,8 +63,7 @@ pub async fn run_relay_loop(
 
     loop {
         *state.write().await = "connecting".into();
-        match connect_and_serve(&url, &token, context.clone()).await
-        {
+        match connect_and_serve(&url, &token, context.clone()).await {
             Ok(()) => warn!(event = "relay_disconnected"),
             Err(error) => warn!(event = "relay_connection_error", error = %error),
         }
