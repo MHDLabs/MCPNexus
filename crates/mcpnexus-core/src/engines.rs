@@ -355,11 +355,7 @@ fn pump_pty_output(mut reader: File, output: Arc<StdMutex<VecDeque<u8>>>) {
     });
 }
 
-fn monitor_child(
-    child: Child,
-    exit_status: Arc<StdMutex<Option<i32>>>,
-    running: Arc<AtomicBool>,
-) {
+fn monitor_child(child: Child, exit_status: Arc<StdMutex<Option<i32>>>, running: Arc<AtomicBool>) {
     std::thread::spawn(move || {
         let mut child = child;
         loop {
