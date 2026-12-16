@@ -4,32 +4,62 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <title>MCPNexus</title>
+  <meta name="theme-color" content="#080d11">
+  <meta name="description" content="MCPNexus local computer-control dashboard">
+  <title>MCPNexus · Local Control Plane</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <svg class="filter-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <filter id="glass-refraction" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="13" result="glass-noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="glass-noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div><div class="ambient ambient-c"></div>
   <div class="shell">
-    <aside class="sidebar">
-      <div class="brand"><div class="mark">N</div><div><strong>MCPNexus</strong><small>LOCAL CONTROL PLANE</small></div></div>
-      <div class="nav-label">WORKSPACE</div>
-      <nav id="navigation">
-        <button class="nav-item active" data-page="overview">◈ <span>Overview</span></button>
-        <button class="nav-item" data-page="cloudflare">⌁ <span>Cloudflare Relay</span></button>
-        <button class="nav-item" data-page="desktop">▣ <span>Desktop</span></button>
-        <button class="nav-item" data-page="firefox">◉ <span>Firefox</span></button>
-        <button class="nav-item" data-page="terminal">⌘ <span>Terminal</span></button>
-        <button class="nav-item" data-page="tools">⌗ <span>MCP Tools</span></button>
-        <button class="nav-item" data-page="connections">⇄ <span>Connections</span></button>
-        <button class="nav-item" data-page="logs">≡ <span>Logs</span></button>
-        <button class="nav-item" data-page="settings">⚙ <span>Settings</span></button>
+    <aside class="sidebar glass" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><path d="M11 33V11h6l10 14V11h6v22h-6L17 19v14h-6Z" fill="currentColor"/><path d="M7 8.5 22 3l15 5.5" stroke="white" stroke-opacity=".72" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+        <div class="brand-copy"><strong>MCPNexus</strong><span>LOCAL CONTROL PLANE</span></div>
+      </div>
+      <div class="workspace-chip"><span class="workspace-dot"></span><span>PERSONAL WORKSPACE</span></div>
+      <nav id="navigation" class="navigation">
+        <div class="nav-group">
+          <div class="nav-label">WORKSPACE</div>
+          <button class="nav-item active" type="button" data-page="overview" aria-current="page" title="Overview"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.7"/></svg><span>Overview</span></button>
+          <button class="nav-item" type="button" data-page="desktop" title="Desktop Control"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.2"/><path d="M8 21h8M12 17v4M7 8h4M7 11h7"/></svg><span>Desktop Control</span></button>
+          <button class="nav-item" type="button" data-page="firefox" title="Firefox"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M7.2 7.5c2.8-2.1 6.7-1.6 8.7.7 1.7 1.9 1.5 5-.4 6.7-1.7 1.6-4.8 1.5-6.2-.3-1.2-1.5-.8-3.8.8-4.7"/></svg><span>Firefox</span></button>
+          <button class="nav-item" type="button" data-page="terminal" title="Terminal"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span>Terminal</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-label">INFRASTRUCTURE</div>
+          <button class="nav-item" type="button" data-page="cloudflare" title="Cloudflare Relay"><svg viewBox="0 0 24 24"><path d="M4.5 15.5h14a2.8 2.8 0 0 0 .4-5.6 6.8 6.8 0 0 0-13.1-1A3.4 3.4 0 0 0 4.5 15.5Z"/><path d="M8 19h8M10 22h4"/></svg><span>Cloudflare Relay</span></button>
+          <button class="nav-item" type="button" data-page="connections" title="Connections"><svg viewBox="0 0 24 24"><path d="M9.5 14.5 7.8 16.2a3.5 3.5 0 0 1-5-5l3.5-3.5a3.5 3.5 0 0 1 5 0"/><path d="m14.5 9.5 1.7-1.7a3.5 3.5 0 0 1 5 5l-3.5 3.5a3.5 3.5 0 0 1-5 0"/><path d="m8.5 15.5 7-7"/></svg><span>Connections</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-label">MANAGEMENT</div>
+          <button class="nav-item" type="button" data-page="tools" title="MCP Tools"><svg viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m8 10 4 2 4-2"/></svg><span>MCP Tools</span></button>
+          <button class="nav-item" type="button" data-page="activity" title="Activity"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-6 4 11 2.2-6H20"/></svg><span>Activity</span></button>
+          <button class="nav-item" type="button" data-page="logs" title="Logs"><svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"/></svg><span>Logs</span></button>
+          <button class="nav-item" type="button" data-page="settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.7h-2.8l-.3-1.7a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4L7.2 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.7h2.8l.3 1.7a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg><span>Settings</span></button>
+        </div>
       </nav>
-      <div class="sidebar-bottom"><span class="pulse"></span><span id="sidebar-state">Checking runtime</span><small>v0.1.0 · Arch Linux target</small></div>
+      <div class="sidebar-bottom">
+        <div class="runtime-indicator"><span class="pulse" id="runtime-pulse"></span><span id="sidebar-state">Checking runtime</span></div>
+        <div class="sidebar-meta"><span class="meta-avatar">M</span><span><strong>Local machine</strong><small>Arch Linux · Wayland target</small></span><span class="meta-more">•••</span></div>
+      </div>
     </aside>
     <main class="main">
-      <header class="topbar"><div><span class="eyebrow">MHDLABS / MCPNEXUS</span><h1 id="page-title">Overview</h1></div><div class="top-actions"><span class="local-pill"><i></i> LOCAL INSTANCE</span><button id="refresh" class="icon-button" title="Refresh">↻</button></div></header>
-      <section id="content" class="content"><div class="loading">Connecting to local runtime…</div></section>
-      <div id="toast" class="toast" role="status"></div>
+      <header class="topbar glass">
+        <div class="heading-copy"><div class="breadcrumb"><span>MHDLABS</span><b>/</b><span>MCPNEXUS</span><b>/</b><span id="page-kicker">WORKSPACE</span></div><h1 id="page-title">Overview</h1><p id="page-description">A live view of your local execution plane.</p></div>
+        <div class="top-actions"><div class="local-pill"><span class="local-pill-dot"></span><span>LOCAL INSTANCE</span></div>
+          <button id="refresh" class="icon-button" type="button" title="Refresh current view" aria-label="Refresh current view"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.6-2L20 12M4 12l2.3 5a7 7 0 0 0 11.6-2"/></svg></button>
+        </div>
+      </header>
+      <section id="content" class="content" aria-live="polite"><div class="loading-state"><span class="loading-orbit"></span><span>Connecting to local runtime…</span></div></section>
+      <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     </main>
   </div>
 </body>
