@@ -11,6 +11,7 @@ const RESTRICTED_REMOTE_TOOLS: &[&str] = &[
     "terminal_execute_command",
     "terminal_start",
     "terminal_send_input",
+    "terminal_resize",
     "terminal_stop",
     "terminal_close",
     "desktop_window_focus",
@@ -161,7 +162,7 @@ impl ToolRegistry {
                 "terminal_send_input",
                 "Send text to a running terminal session.",
                 "terminal",
-                json!({"type":"object","properties":{"session_id":{"type":"string"},"input":{"type":"string"}},"required":["session_id","input"],"additionalProperties":false}),
+                json!({"type":"object","properties":{"session_id":{"type":"string"},"input":{"type":"string","maxLength":65536}},"required":["session_id","input"],"additionalProperties":false}),
             ),
             (
                 "terminal_stop",

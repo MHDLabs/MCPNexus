@@ -11,7 +11,7 @@ use std::{
     process::{Child, Command as StdCommand, Stdio},
     sync::{
         Arc, Mutex as StdMutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU16, Ordering},
     },
     time::Duration,
 };
@@ -26,6 +26,7 @@ use uuid::Uuid;
 
 const MAX_SESSION_BUFFER: usize = 1_048_576;
 const MAX_TERMINAL_SESSIONS: usize = 8;
+const MAX_TERMINAL_INPUT_BYTES: usize = 65_536;
 
 struct TerminalSession {
     pid: u32,
@@ -34,6 +35,8 @@ struct TerminalSession {
     output: Arc<StdMutex<VecDeque<u8>>>,
     exit_status: Arc<StdMutex<Option<i32>>>,
     running: Arc<AtomicBool>,
+    rows: AtomicU16,
+    cols: AtomicU16,
 }
 
 #[derive(Clone, Default)]
@@ -119,6 +122,8 @@ impl TerminalManager {
             output,
             exit_status,
             running,
+            rows: AtomicU16::new(rows),
+            cols: AtomicU16::new(cols),
         });
         sessions.insert(id.clone(), session);
         Ok(json!({
@@ -156,6 +161,12 @@ impl TerminalManager {
             .and_then(Value::as_str)
             .ok_or_else(|| "missing string argument: input".to_owned())?;
         let session = self.get(id).await?;
+        if input.len() > MAX_TERMINAL_INPUT_BYTES {
+            return Err(format!("terminal input exceeds {MAX_TERMINAL_INPUT_BYTES} bytes"));
+        }
+        if !session.running.load(Ordering::Relaxed) {
+            return Err("terminal session is not running".to_owned());
+        }
         let mut writer = lock_std(&session.writer);
         writer
             .write_all(input.as_bytes())
@@ -171,9 +182,14 @@ impl TerminalManager {
         let rows = bounded_terminal_dimension(args, "rows", 24, 5, 200)?;
         let cols = bounded_terminal_dimension(args, "cols", 100, 10, 500)?;
         let session = self.get(id).await?;
+        if !session.running.load(Ordering::Relaxed) {
+            return Err("cannot resize a stopped PTY session".to_owned());
+        }
         let master = lock_std(&session.master);
         set_pty_size(&master, rows, cols)
             .map_err(|error| format!("cannot resize PTY to {cols}x{rows}: {error}"))?;
+        session.rows.store(rows, Ordering::Relaxed);
+        session.cols.store(cols, Ordering::Relaxed);
         Ok(json!({"session_id":id,"rows":rows,"cols":cols,"resized":true}))
     }
 
@@ -203,6 +219,8 @@ impl TerminalManager {
                 "running":running,
                 "exit_code":exit,
                 "pty":true,
+                "rows":session.rows.load(Ordering::Relaxed),
+                "cols":session.cols.load(Ordering::Relaxed),
             }));
         }
         json!({"sessions":items})
@@ -950,7 +968,7 @@ mod tests {
         let started = manager
             .start(&json!({
                 "command":"/bin/sh",
-                "args":["-c","if [ -t 0 ] && [ -t 1 ] && [ -t 2 ]; then printf 'PTY_READY\\n'; else printf 'NO_PTY\\n'; fi; IFS= read -r line; printf 'PTY_VALUE:%s\\n' \"$line\""]
+                "args":["-c","if [ -t 0 ] && [ -t 1 ] && [ -t 2 ]; then printf 'PTY_READY\\n'; else printf 'NO_PTY\\n'; fi; IFS= read -r size_request; printf 'PTY_SIZE:'; stty size; IFS= read -r line; printf 'PTY_VALUE:%s\\n' \"$line\""]
             }))
             .await
             .unwrap();
@@ -984,6 +1002,27 @@ mod tests {
         assert!(!captured.contains("NO_PTY"));
 
         manager
+            .send_input(&json!({"session_id":session_id,"input":"resize\n"}))
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let result = manager
+                    .read(&json!({"session_id":session_id}))
+                    .await
+                    .unwrap();
+                captured.push_str(result["output"].as_str().unwrap_or_default());
+                if captured.contains("PTY_SIZE:42 132") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(captured.contains("PTY_SIZE:42 132"));
+
+        manager
             .send_input(&json!({"session_id":session_id,"input":"hello-mcpnexus\n"}))
             .await
             .unwrap();
@@ -1003,11 +1042,11 @@ mod tests {
         .await
         .unwrap();
         assert!(captured.contains("PTY_VALUE:hello-mcpnexus"));
-        assert!(captured.contains("PTY_SIZE:42 132"));
 
         manager
             .close(&json!({"session_id":session_id}))
             .await
             .unwrap();
     }
+
 }
