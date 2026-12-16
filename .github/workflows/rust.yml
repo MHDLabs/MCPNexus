@@ -91,7 +91,8 @@ jobs:
       - name: Build and validate the Arch package
         run: |
           sed -i "s/^_commit=.*/_commit='${GITHUB_SHA}'/" packaging/arch/PKGBUILD
-          grep -F "#commit=${GITHUB_SHA}" packaging/arch/PKGBUILD
+          grep -Fx "_commit='${GITHUB_SHA}'" packaging/arch/PKGBUILD
+          grep -F 'git+https://github.com/MHDLabs/MCPNexus.git#commit=${_commit}' packaging/arch/PKGBUILD
           useradd --create-home builder
           mkdir -p dist
           chown -R builder:builder "$GITHUB_WORKSPACE"
