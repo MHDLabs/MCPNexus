@@ -1,7 +1,13 @@
 use crate::{AppConfig, ToolRegistry, engines::TerminalManager, mcp};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
-use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use tokio::sync::{Mutex, RwLock, Semaphore, mpsc};
 use tokio_tungstenite::{
     connect_async,

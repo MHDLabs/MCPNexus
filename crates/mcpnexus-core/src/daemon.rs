@@ -3,7 +3,14 @@ use crate::{
     firefox::FirefoxManager,
 };
 use serde_json::{Value, json};
-use std::{fs, io, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+use std::{
+    fs, io,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::{UnixListener, UnixStream},
@@ -402,7 +409,10 @@ async fn dispatch(request: IpcRequest, runtime: &Runtime) -> IpcResponse {
         }
         IpcAction::ToolCall { name, arguments } => {
             if runtime.paused.load(Ordering::Relaxed) {
-                return IpcResponse::failure(id, "MCPNexus is paused; resume the service before invoking tools");
+                return IpcResponse::failure(
+                    id,
+                    "MCPNexus is paused; resume the service before invoking tools",
+                );
             }
             let definition = {
                 let registry = runtime.registry.lock().await;

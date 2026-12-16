@@ -44,6 +44,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: cloudflare/package-lock.json
+      - name: Verify Node.js 24 runtime
+        run: |
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) { throw new Error("Node.js 24.x is required; found " + process.versions.node); }'
+          test "$(cat .nvmrc)" = "24"
       - name: Install Worker dependencies
         working-directory: cloudflare
         run: npm ci --no-audit --no-fund
