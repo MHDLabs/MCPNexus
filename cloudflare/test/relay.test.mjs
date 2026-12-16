@@ -17,6 +17,10 @@ class TestResponse {
     return JSON.parse(String(this.body ?? ""));
   }
 
+  async text() {
+    return String(this.body ?? "");
+  }
+
   static json(value, init = {}) {
     const headers = new Headers(init.headers ?? {});
     headers.set("content-type", "application/json");
