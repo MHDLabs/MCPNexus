@@ -9,26 +9,31 @@ license=('MIT')
 depends=('glibc' 'gcc-libs' 'curl' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg')
 makedepends=('rust' 'cargo' 'git' 'pkgconf')
 optdepends=('sway: Sway desktop integration' 'grim: Wayland screenshots' 'ydotool: pointer input and scrolling' 'wtype: keyboard input' 'firefox: Firefox browser integration' 'at-spi2-core: desktop accessibility tree and semantic controls' 'systemd: user service management')
-_commit='997a5a2ac595f0d7c7027166015a2ae979738715'
+_commit='908d8609401921b4afa9668e124d0fe99c0f87fc'
 source=("MCPNexus::git+https://github.com/MHDLabs/MCPNexus.git#commit=${_commit}")
 sha256sums=('SKIP')
 
+_builddir="${startdir}/build/MCPNexus"
+
 prepare() {
-  cd "${srcdir}/MCPNexus"
+  rm -rf "${_builddir}"
+  install -d "${_builddir}"
+  cp -a "${srcdir}/MCPNexus/." "${_builddir}/"
+  rm -rf "${_builddir}/.git"
 }
 
 build() {
-  cd "${srcdir}/MCPNexus"
+  cd "${_builddir}"
   cargo build --release --locked --workspace
 }
 
 check() {
-  cd "${srcdir}/MCPNexus"
+  cd "${_builddir}"
   cargo test --workspace --locked
 }
 
 package() {
-  cd "${srcdir}/MCPNexus"
+  cd "${_builddir}"
   local target_dir="${CARGO_TARGET_DIR:-target}"
   install -Dm755 "${target_dir}/release/mhd-mcp" "${pkgdir}/usr/bin/mhd-mcp"
   install -Dm755 "${target_dir}/release/mcpnexus-dashboard" "${pkgdir}/usr/bin/mcpnexus-dashboard"

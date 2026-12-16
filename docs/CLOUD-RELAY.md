@@ -49,7 +49,7 @@ The client-facing endpoint is `POST /mcp`. The Worker supports MCP 2026-07-28 re
 
 The Worker requires bearer authentication, same-origin validation when an Origin header is present, `Content-Type: application/json`, both `application/json` and `text/event-stream` in Accept, and a request body no larger than 2 MiB. It accepts POST only; GET and DELETE return 405. A successful request receives a single JSON response, not an SSE response stream. Notifications without an RPC ID return 202 after dispatch.
 
-The Worker and Rust MCP dispatcher cover initialize/discovery, tool listing/calls, JSON-RPC errors and request correlation. The Cloudflare Worker test suite validates auth, method/content type, Origin, body limits, legacy and modern protocol headers, Base64 names and notification handling. External MCP-client interoperability against a deployed Worker still requires a real account-level integration test.
+The Worker and Rust MCP dispatcher cover initialize/discovery, tool listing/calls, JSON-RPC errors and request correlation. The Node test suite validates Worker authentication, method/content type, Origin, body limits, legacy and modern protocol headers, Base64 names and notification handling. It also instantiates the Durable Object Relay class with deterministic in-memory storage and WebSocket doubles to exercise request correlation under concurrency, the 64-request limit, timeout cleanup, disconnect rejection and replacement/reconnect behavior. These tests validate the class logic but do not emulate Cloudflare's deployed edge runtime, WebSocket hibernation, or account networking. External MCP-client interoperability against a deployed Worker still requires a real account-level integration test.
 
 ## 6. Durable Object responsibilities
 

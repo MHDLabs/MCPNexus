@@ -98,6 +98,10 @@ jobs:
           chown -R builder:builder "$GITHUB_WORKSPACE"
           cd packaging/arch
           runuser -u builder -- env PKGDEST="$GITHUB_WORKSPACE/dist" CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" makepkg --nodeps --noconfirm --cleanbuild
+          if strings "$GITHUB_WORKSPACE/target/release/mcpnexus-dashboard" | grep -F "$GITHUB_WORKSPACE/packaging/arch/src/MCPNexus"; then
+            echo "Dashboard binary embeds the temporary makepkg source directory" >&2
+            exit 1
+          fi
       - name: Install, verify and remove the built Arch package
         run: |
           package="$(find dist -maxdepth 1 -type f -name 'mcpnexus-[0-9]*.pkg.tar.zst' -print -quit)"

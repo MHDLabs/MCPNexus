@@ -5,3 +5,5 @@
 .DS_Store
 
 /cloudflare/.test-dist/
+
+/packaging/arch/build/
