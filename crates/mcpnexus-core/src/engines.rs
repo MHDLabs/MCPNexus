@@ -180,17 +180,15 @@ impl TerminalManager {
     pub async fn stop(&self, args: &Value) -> Result<Value, String> {
         let id = required_string(args, "session_id")?;
         let session = self.get(id).await?;
-        if !session.running.load(Ordering::Relaxed) {
-            return Ok(json!({"session_id":id,"stopped":false,"state":"exited"}));
-        }
-        let result = unsafe { libc::kill(-(session.pid as libc::pid_t), libc::SIGTERM) };
-        if result != 0 {
-            let error = io::Error::last_os_error();
-            if error.raw_os_error() != Some(libc::ESRCH) {
-                return Err(error.to_string());
-            }
-        }
-        Ok(json!({"session_id":id,"pid":session.pid,"signal":"SIGTERM","stopped":true}))
+        let was_running = session.running.load(Ordering::Relaxed);
+        terminate_session(&session).await?;
+        Ok(json!({
+            "session_id":id,
+            "pid":session.pid,
+            "signal":"SIGTERM",
+            "stopped":was_running,
+            "process_group_terminated":true
+        }))
     }
 
     pub async fn list(&self) -> Value {
@@ -218,7 +216,7 @@ impl TerminalManager {
             .await
             .remove(id)
             .ok_or_else(|| format!("unknown terminal session: {id}"))?;
-        terminate_session(&session);
+        terminate_session(&session).await?;
         Ok(json!({"session_id":id,"closed":true}))
     }
 
@@ -227,8 +225,12 @@ impl TerminalManager {
             let mut active = self.sessions.lock().await;
             std::mem::take(&mut *active)
         };
-        for (_, session) in sessions {
-            terminate_session(&session);
+        for session in sessions.values() {
+            let _ = signal_session_group(session, libc::SIGTERM);
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        for session in sessions.values() {
+            let _ = signal_session_group(session, libc::SIGKILL);
         }
     }
 
@@ -376,20 +378,30 @@ fn monitor_child(child: Child, exit_status: Arc<StdMutex<Option<i32>>>, running:
     });
 }
 
-fn terminate_session(session: &TerminalSession) {
-    if session.running.load(Ordering::Relaxed) {
-        let result = unsafe { libc::kill(-(session.pid as libc::pid_t), libc::SIGTERM) };
-        if result != 0 {
-            let error = io::Error::last_os_error();
-            if error.raw_os_error() != Some(libc::ESRCH) {
-                tracing::warn!(
-                    event = "terminal_session_terminate_failed",
-                    pid = session.pid,
-                    error = %error
-                );
-            }
-        }
+fn signal_session_group(session: &TerminalSession, signal: libc::c_int) -> Result<(), String> {
+    let result = unsafe { libc::kill(-(session.pid as libc::pid_t), signal) };
+    if result == 0 {
+        return Ok(());
     }
+    let error = io::Error::last_os_error();
+    if error.raw_os_error() == Some(libc::ESRCH) {
+        Ok(())
+    } else {
+        Err(format!("cannot signal terminal process group {}: {error}", session.pid))
+    }
+}
+
+async fn terminate_session(session: &TerminalSession) -> Result<(), String> {
+    signal_session_group(session, libc::SIGTERM)?;
+    for _ in 0..25 {
+        if !session.running.load(Ordering::Relaxed) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(40)).await;
+    }
+    // A shell may exit while leaving descendants in the session process group.
+    // Send SIGKILL after the grace period to avoid orphaning those descendants.
+    signal_session_group(session, libc::SIGKILL)
 }
 
 pub async fn execute(
