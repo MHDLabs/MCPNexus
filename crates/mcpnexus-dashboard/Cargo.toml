@@ -3,6 +3,7 @@ name = "mcpnexus-dashboard"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository = "https://github.com/MHDLabs/MCPNexus"
 
 [build-dependencies]
 tauri-build = { version = "2" }

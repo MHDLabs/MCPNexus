@@ -3,6 +3,7 @@ name = "mhd-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository = "https://github.com/MHDLabs/MCPNexus"
 
 [[bin]]
 name = "mhd-mcp"
